@@ -13,3 +13,18 @@ subprojects {
     // autofill-parser is vendored unchanged and keeps upstream's style.
     if (name != "autofill-parser") apply(plugin = "org.jlleitschuh.gradle.ktlint")
 }
+
+// Dagger 2.61 reads Kotlin metadata with kotlin-metadata-jvm 2.3, which stops
+// at metadata 2.4 ("maximum supported version is 2.4.0"). The processors get
+// the version that matches the compiler. Remove when Dagger brings it itself.
+val kotlinVersion: String = libs.versions.kotlin.get()
+subprojects {
+    configurations.configureEach {
+        resolutionStrategy.eachDependency {
+            if (requested.group == "org.jetbrains.kotlin" && requested.name == "kotlin-metadata-jvm") {
+                useVersion(kotlinVersion)
+                because("Dagger's own copy cannot read the metadata of this Kotlin version")
+            }
+        }
+    }
+}
