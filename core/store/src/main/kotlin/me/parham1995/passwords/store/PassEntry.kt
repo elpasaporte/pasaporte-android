@@ -267,7 +267,8 @@ data class PassEntry(
     companion object {
         private val USERNAME_KEYS = setOf("login", "username", "user", "email")
         private val URL_KEYS = setOf("url", "website", "site", "uri")
-        private val SECRET_KEYS = setOf("pin", "cvv", "cvc", "secret", "recovery", "passphrase", "password")
+        private val SECRET_KEYS =
+            setOf("pin", "cvv", "cvc", "secret", "recovery", "passphrase", "password", PasskeyNames.KEY)
         private val BASE32 = Regex("""^[A-Za-z2-7]{16,}=*$""")
         private val SEPARATOR_LINE = Regex("""^---(?:[ \t]+#.*)?[ \t]*$""")
         private const val LOGIN_METHOD = "login-method"

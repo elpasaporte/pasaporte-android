@@ -27,6 +27,9 @@ serialization = "1.13.0"
 pgpainless = "2.0.5"
 # age, for one-off share links. Password Store's Kotlin implementation.
 kage = "0.8.0"
+# Passkey keys and signatures. The version PGPainless already brings, so one
+# BouncyCastle is on the classpath.
+bouncycastle = "1.87"
 jgit = "7.8.1.202611041320-r"
 eddsa = "0.3.0"
 slf4j = "2.0.20"
@@ -94,6 +97,7 @@ zxcvbn = "com.nulab-inc:zxcvbn:1.9.0"
 # crypto
 pgpainless = { group = "org.pgpainless", name = "pgpainless-core", version.ref = "pgpainless" }
 kage = { group = "com.github.android-password-store", name = "kage", version.ref = "kage" }
+bouncycastle-bcprov = { group = "org.bouncycastle", name = "bcprov-jdk18on", version.ref = "bouncycastle" }
 
 # git-over-SSH
 jgit = { group = "org.eclipse.jgit", name = "org.eclipse.jgit", version.ref = "jgit" }

@@ -40,6 +40,8 @@ object CredentialMatcher {
         limit: Int = DEFAULT_LIMIT,
     ): List<Match> =
         items
+            // A passkey entry has no password to fill; the passkey flow offers it.
+            .filterNot { PasskeyNames.isPasskeyName(it.name) }
             .mapNotNull { item -> score(item, target)?.let { Match(item, usernameOf(item), it) } }
             // An alias and its target are the same login; show it once.
             .distinctBy { it.item.aliasOf ?: it.item.name }
@@ -125,7 +127,7 @@ object CredentialMatcher {
      * `ac.ir` or `co.uk`. Not the full public-suffix list, which is 200KB for a
      * rule this store never needs beyond a handful of country suffixes.
      */
-    internal fun registrable(host: String): String {
+    fun registrable(host: String): String {
         val labels = host.split('.')
         if (labels.size <= 2) return host
         val lastTwo = labels.takeLast(2).joinToString(".")

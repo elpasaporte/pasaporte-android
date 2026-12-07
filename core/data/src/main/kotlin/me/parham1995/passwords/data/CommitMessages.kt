@@ -25,6 +25,13 @@ object CommitMessages {
         to: String,
     ): String = save(to, "Move from $from to $to")
 
+    /**
+     * A passkey added to an entry, or its counter moved. gopass's passkey
+     * store writes with no commit message of its own, which gopass words as
+     * `Save secret: <name>`.
+     */
+    fun passkey(name: String): String = "Save secret: $name"
+
     /** `gopass rm`. */
     fun remove(name: String): String = "Remove $name from store."
 
