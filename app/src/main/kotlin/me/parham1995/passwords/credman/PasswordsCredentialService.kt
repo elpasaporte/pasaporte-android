@@ -126,9 +126,12 @@ class PasswordsCredentialService : CredentialProviderService() {
                 if (asking.web) RpIds.resolve(asking.origin, request.rpId) else request.rpId
             }.getOrNull() ?: return emptyList()
         return PasskeyNames.namesFor(repository.items.value, rpId).map { item ->
+            // The sheet shows the display name as the title and the username
+            // below it: the account first, then where the passkey is kept.
+            val where = if (PasskeyNames.isOwn(item.name)) rpId else item.folder
             PublicKeyCredentialEntry
-                .Builder(this, item.leaf, PasskeyActivity.get(this, item.name), option)
-                .setDisplayName(item.folder)
+                .Builder(this, where, PasskeyActivity.get(this, item.name), option)
+                .setDisplayName(item.leaf)
                 .setIcon(icon)
                 .build()
         }
