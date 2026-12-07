@@ -7,7 +7,7 @@
 set -euo pipefail
 
 name=gopass-1.17.6.json
-dest=core/passkey/src/test/resources
+dest="$(cd "$(dirname "$0")/.." && pwd)/core/passkey/src/test/resources"
 source=${1:?usage: just vectors <formato checkout or commit>}
 
 tmp=$(mktemp "$dest/.vectors.XXXXXX")
@@ -15,6 +15,10 @@ trap 'rm -f "$tmp"' EXIT
 
 if [ -d "$source" ]; then
     ref=$(git -C "$source" rev-parse HEAD)
+    # CI downloads the file at VECTORS_REF from GitHub, so the commit must be there.
+    if [ -z "$(git -C "$source" branch -r --contains "$ref" 2>/dev/null)" ]; then
+        echo "warning: formato $ref is not on a remote branch yet; push it before CI runs" >&2
+    fi
     git -C "$source" show "$ref:vectors/$name" >"$tmp"
 elif [[ $source =~ ^[0-9a-f]{40}$ ]]; then
     ref=$source

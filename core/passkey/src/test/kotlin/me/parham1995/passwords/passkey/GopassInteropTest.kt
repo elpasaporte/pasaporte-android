@@ -34,6 +34,12 @@ class GopassInteropTest {
     private val browser = WebAuthn.Caller("https://example.com", null, null, web = true)
 
     @Test
+    fun `the vectors hold every algorithm gopass makes`() {
+        // Every other test runs over the file's members: a missing one would pass in silence.
+        assertThat(fixtures.keys).containsExactly("ES256", "EdDSA", "RS256")
+    }
+
+    @Test
     fun `reads every gopass line and writes it back unchanged`() {
         fixtures.forEach { (alg, f) ->
             val passkey = Passkey.decode(f.getValue("line"))
@@ -101,8 +107,10 @@ class GopassInteropTest {
             val signature = Base64Url.decode(body.getValue("signature").jsonPrimitive.content)
             assertWithMessage(alg).that(hex(authData)).isEqualTo(f.getValue("assertAuthData"))
             if (passkey.key.algorithm == CoseAlgorithm.ES256) {
-                // ECDSA signatures differ every time; this one must verify.
-                assertThat(verifies(passkey, authData + sha256(f.getValue("clientDataJSON")), signature)).isTrue()
+                // ECDSA signatures differ every time; this one and gopass's must verify.
+                val signed = authData + sha256(f.getValue("clientDataJSON"))
+                assertThat(verifies(passkey, signed, signature)).isTrue()
+                assertThat(verifies(passkey, signed, unhex(f.getValue("signature")))).isTrue()
             } else {
                 // Ed25519 and RSA PKCS#1 v1.5 are deterministic: the very same bytes.
                 assertWithMessage(alg).that(hex(signature)).isEqualTo(f.getValue("signature"))

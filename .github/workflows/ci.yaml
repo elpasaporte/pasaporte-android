@@ -32,6 +32,13 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v6
+      # The pinned copy must be formato's file at VECTORS_REF, byte for byte.
+      - name: The passkey vectors are formato's
+        run: |
+          dir=core/passkey/src/test/resources
+          ref=$(cat "$dir/VECTORS_REF")
+          curl -fsSL "https://raw.githubusercontent.com/elpasaporte/formato/$ref/vectors/gopass-1.17.6.json" \
+            | cmp - "$dir/gopass-1.17.6.json"
       - run: ./gradlew test
       - uses: actions/upload-artifact@v7
         if: failure()
