@@ -665,7 +665,8 @@ class PasswordRepository(
                     }
                 }
             }
-        runCatching { refresh() }
+        // A failed refresh keeps the old list; the sync outcome is what counts.
+        runCatching { refresh() }.onFailure { }
         return outcome
     }
 
@@ -707,7 +708,8 @@ class PasswordRepository(
             val pending = runCatching { repo.unpushed() }.getOrDefault(0)
             _syncStatus.value =
                 SyncStatus(pending = pending, error = e.message ?: e::class.simpleName, conflict = e is SyncConflict)
-            runCatching { scheduler.schedule() }
+            // Best effort: when scheduling fails too, the next save schedules again.
+            runCatching { scheduler.schedule() }.onFailure { }
         }
     }
 

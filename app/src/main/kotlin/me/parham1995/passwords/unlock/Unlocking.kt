@@ -115,7 +115,8 @@ abstract class UnlockingViewModel(
         prompt: Prompt.Seal,
         cipher: Cipher?,
     ) {
-        if (cipher != null) runCatching { unlocker.seal(prompt.key, cipher, prompt.passphrase) }
+        // A failed seal only means the next unlock asks for the passphrase again.
+        if (cipher != null) runCatching { unlocker.seal(prompt.key, cipher, prompt.passphrase) }.onFailure { }
         _prompt.value = null
         onUnlocked(prompt.passphrase)
     }
