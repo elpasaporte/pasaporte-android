@@ -18,8 +18,13 @@ class MainActivity : ComponentActivity() {
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         setContent {
             PasswordsTheme {
-                ProvideLucide { PasswordsNavHost() }
+                ProvideLucide { PasswordsNavHost(openWatch = intent.getBooleanExtra(EXTRA_OPEN_WATCH, false)) }
             }
         }
+    }
+
+    companion object {
+        /** Set by the watch's notification: open the watch screen to send the codes. */
+        const val EXTRA_OPEN_WATCH = "open_watch"
     }
 }

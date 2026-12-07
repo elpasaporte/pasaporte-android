@@ -4,6 +4,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Only to ask before sending codes to the watch; asked for when a code is picked for it. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Only to scan a 2FA QR code; asked for when the scanner opens. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature
@@ -87,6 +89,23 @@
             <meta-data
                 android:name="android.credentials.provider"
                 android:resource="@xml/credential_provider" />
+        </service>
+
+        <!--
+            reloj's "Ask phone" button on the watch. Only an app with this id
+            and signing key can reach it; it posts a notification and never
+            decrypts on its own.
+        -->
+        <service
+            android:name=".watch.WatchRequestService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:path="/reloj/v1/request"
+                    android:scheme="wear" />
+            </intent-filter>
         </service>
 
         <!--

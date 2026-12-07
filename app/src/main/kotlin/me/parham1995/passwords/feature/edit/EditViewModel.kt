@@ -28,6 +28,7 @@ import me.parham1995.passwords.store.PasswordGenerator
 import me.parham1995.passwords.store.Templates
 import me.parham1995.passwords.unlock.Unlocker
 import me.parham1995.passwords.unlock.UnlockingViewModel
+import me.parham1995.passwords.watch.WatchSelection
 
 @HiltViewModel(assistedFactory = EditViewModel.Factory::class)
 class EditViewModel
@@ -37,6 +38,7 @@ class EditViewModel
         @Assisted("folder") folder: String,
         repository: PasswordRepository,
         unlocker: Unlocker,
+        private val watch: WatchSelection,
     ) : UnlockingViewModel(repository, unlocker) {
         @AssistedFactory
         interface Factory {
@@ -228,24 +230,28 @@ class EditViewModel
                     } else {
                         repository.save(name, entry, previousName = original, generated = generated)
                     }
-                }.onSuccess { _done.value = name }
-                    .onFailure { e ->
-                        val message =
-                            when (e) {
-                                is MissingRecipients ->
-                                    "No public key for ${e.ids.joinToString()}. Import it in Settings."
-                                else -> e.message ?: "Could not save"
-                            }
-                        _form.update { it.copy(saving = false, error = message) }
-                    }
+                }.onSuccess {
+                    watch.saved(name, original, otpChanged = loaded?.otpUri != entry.otpUri)
+                    _done.value = name
+                }.onFailure { e ->
+                    val message =
+                        when (e) {
+                            is MissingRecipients ->
+                                "No public key for ${e.ids.joinToString()}. Import it in Settings."
+                            else -> e.message ?: "Could not save"
+                        }
+                    _form.update { it.copy(saving = false, error = message) }
+                }
             }
 
         fun delete() =
             viewModelScope.launch {
                 val name = original ?: return@launch
                 runCatching { repository.delete(name) }
-                    .onSuccess { _deleted.value = true }
-                    .onFailure { e -> _form.update { it.copy(error = e.message) } }
+                    .onSuccess {
+                        watch.deleted(name)
+                        _deleted.value = true
+                    }.onFailure { e -> _form.update { it.copy(error = e.message) } }
             }
 
         override fun onUnlocked(passphrase: CharArray?) {

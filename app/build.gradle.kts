@@ -133,6 +133,9 @@ dependencies {
     implementation(libs.androidx.hilt.work)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+    // The watch (reloj): Play services tasks, awaited from coroutines.
+    implementation(libs.play.services.wearable)
+    implementation(libs.kotlinx.coroutines.play.services)
 
     testImplementation(libs.junit)
     testImplementation(libs.truth)

@@ -1,5 +1,7 @@
 plugins {
     id("passwords.jvm.library")
+    // reloj's payload is a @Serializable class on both sides, so the bytes match the watch's own encoder.
+    alias(libs.plugins.kotlin.serialization)
 }
 
 dependencies {

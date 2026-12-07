@@ -3,4 +3,8 @@
     <string name="app_name">Pasaporte</string>
     <string name="credman_search">Search Pasaporte</string>
     <string name="autofill_save_unsupported">This form cannot be saved</string>
+    <string name="watch_channel">Watch</string>
+    <string name="watch_requested">Your watch asks for its codes</string>
+    <string name="watch_changed">A code on your watch changed</string>
+    <string name="watch_send_hint">Tap to unlock and send them</string>
 </resources>

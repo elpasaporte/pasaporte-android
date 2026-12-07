@@ -26,7 +26,7 @@ just verify-apk
 ## Modules
 
 ```text
-core/store/    kotlin("jvm")     pass file format, .gpg-id, TOTP, search, generator -- NO Android
+core/store/    kotlin("jvm")     pass file format, .gpg-id, TOTP, search, generator, reloj's payload -- NO Android
 core/crypto/   kotlin("jvm")     PGPainless: encrypt, decrypt, key reading, .gpg-id matching -- NO Android
 core/passkey/  kotlin("jvm")     gopass passkeys: the passkey line, keys, CBOR/COSE, WebAuthn ceremonies -- NO Android
 core/data/     android-library   git (JGit + sshd), Keystore sealing, key ring, settings, repository
@@ -81,6 +81,17 @@ An entry is passwordless when its password is empty and it has a `login-method` 
 Where the page lives is settings only (address, `owner/name`, branch, folder) with empty defaults; never build in an organisation, repository or URL. The GitHub token is sealed with the at-rest `SecretBox` and never shown back or logged. The phone keeps a list of the shares it made for revoking, but never a link's key: a link is shown once, when it is made.
 
 kage depends on `bcprov-jdk15to18`; PGPainless brings `bcprov-jdk18on`. The jdk15to18 artifact is excluded wherever kage is added, so only one BouncyCastle is on the classpath; two fail Android's duplicate-class check.
+
+## The watch (reloj)
+
+[reloj](https://github.com/elpasaporte/reloj) is a Wear OS app that shows TOTP codes; this app is its only sender. Its README's "Protocol" section is the contract, and `core/store`'s `store/reloj/Accounts.kt` is a copy of reloj's `Accounts.kt` (`Protocol`, `Account`, `AccountsPayload`); change both repositories together. `AccountsPayloadTest` carries reloj's own vectors unchanged, so the bytes must stay the same.
+
+- The choice is `Settings.watchEntries`, names only, in the order the watch shows them. Never store a URI or anything else read from an entry.
+- `WatchViewModel` decrypts only the picked entries, at the user's send, and wipes the payload bytes once sent. An entry whose URI reloj would refuse (`Account.of` returns null; reloj is stricter than `Totp.parse`) is left out and named: the watch drops the whole list for one bad URI.
+- `WatchLink` sends with `MessageClient` to the `reloj_watch` nodes, nearby ones first. Never `DataClient`: a data item is kept and synced by Play services outside the app's sealed storage.
+- `WatchRequestService` hears `/reloj/v1/request` and only posts a notification (`WatchNotifications`); `WatchSelection` does the same when an edit or delete touches a picked entry, and follows a rename. Nothing decrypts without the user.
+- `reloj_phone` is in `res/values/wear.xml`. `res/raw/keep.xml` keeps it in the release build: the resource shrinker drops it otherwise, and a `tools:keep` in `wear.xml` itself is ignored.
+- The Data Layer delivers only between apps with the same id and signing key, so reloj uses this app's id and its release must be signed with this app's key.
 
 ## Tests
 

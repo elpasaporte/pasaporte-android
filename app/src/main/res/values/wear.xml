@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Read by Google Play services, not by the app: reloj on the watch looks up
+    this capability to find the phone. Nothing in the code references it, so
+    raw/keep.xml stops the resource shrinker from dropping it from a release
+    build; a tools:keep in this file is ignored.
+-->
+<resources>
+    <string-array name="android_wear_capabilities" translatable="false">
+        <item>reloj_phone</item>
+    </string-array>
+</resources>

@@ -38,6 +38,7 @@ Early, and used daily on one phone. Set up, sync, browse, search, open, copy, ed
 - **StrongBox when it works** — the at-rest key goes into the phone's separate security chip (Knox Vault on a Galaxy) after a round-trip self-test, and falls back to the TEE on firmware that cannot use it
 - **Keys sealed at rest** — imported OpenPGP keys are wrapped by a hardware key, so a copy of the app's files is useless off the phone; there is no backup of any kind
 - **One-time codes** — TOTP (RFC 6238) with a live countdown
+- **Codes on the watch** — pick entries in **Settings → Watch** and their TOTP codes show on a Wear OS watch with [reloj](https://github.com/elpasaporte/reloj); only the `otpauth://` URIs you picked are sent, as one Data Layer message when you send, and the phone keeps just the names; when the watch asks for its codes or a picked entry changes, a notification asks you to unlock and send instead of decrypting on its own
 - **Careful clipboard** — copies are marked sensitive so the keyboard and the system preview do not show them, and are cleared after a timeout unless something else was copied since
 - **Fuzzy search** over the whole store, ranked like a fuzzy finder
 - **Password generator** that guarantees every requested character class

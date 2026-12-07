@@ -53,6 +53,7 @@ fun SettingsScreen(
     onReset: () -> Unit,
     onHealth: () -> Unit,
     onRecipients: () -> Unit,
+    onWatch: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -153,6 +154,18 @@ fun SettingsScreen(
                     ) { Text(key.label) }
                 }
                 OutlinedButton(onClick = { pickKey.launch(arrayOf("*/*")) }) { Text("Import key") }
+            }
+
+            Section("Watch") {
+                Text(
+                    if (settings.watchEntries.isEmpty()) {
+                        "Show one-time codes on a Wear OS watch with reloj."
+                    } else {
+                        val count = settings.watchEntries.size
+                        "$count one-time code${if (count == 1) "" else "s"} picked for the watch (reloj)."
+                    },
+                )
+                OutlinedButton(onClick = onWatch) { Text("Choose watch codes") }
             }
 
             Section("Sharing") { SharingSection(viewModel) }

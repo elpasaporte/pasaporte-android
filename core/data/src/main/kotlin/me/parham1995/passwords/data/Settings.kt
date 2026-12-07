@@ -34,6 +34,12 @@ data class Settings(
     val shareBranch: String = "main",
     /** Where in that repository shares go; the page fetches `s/<id>.age`. */
     val sharePrefix: String = "s/",
+    /**
+     * The entries whose TOTP goes to the watch (reloj), by name, in the order
+     * the watch shows them. Names only: the URIs are read from the store at
+     * each send and never kept.
+     */
+    val watchEntries: List<String> = emptyList(),
 ) {
     val isConfigured: Boolean get() = remoteUrl.isNotBlank()
 }
@@ -62,6 +68,7 @@ class SettingsStore
                 prefs[SHARE_REPOSITORY] = next.shareRepository
                 prefs[SHARE_BRANCH] = next.shareBranch
                 prefs[SHARE_PREFIX] = next.sharePrefix
+                prefs[WATCH_ENTRIES] = next.watchEntries.joinToString(NAME_SEPARATOR)
             }
         }
 
@@ -79,6 +86,8 @@ class SettingsStore
                 shareRepository = this[SHARE_REPOSITORY] ?: defaults.shareRepository,
                 shareBranch = this[SHARE_BRANCH] ?: defaults.shareBranch,
                 sharePrefix = this[SHARE_PREFIX] ?: defaults.sharePrefix,
+                watchEntries =
+                    this[WATCH_ENTRIES]?.split(NAME_SEPARATOR)?.filter { it.isNotEmpty() } ?: defaults.watchEntries,
             )
         }
 
@@ -94,5 +103,11 @@ class SettingsStore
             val SHARE_REPOSITORY = stringPreferencesKey("share_repository")
             val SHARE_BRANCH = stringPreferencesKey("share_branch")
             val SHARE_PREFIX = stringPreferencesKey("share_prefix")
+
+            /** A string, not a string set: a set would lose the order. */
+            val WATCH_ENTRIES = stringPreferencesKey("watch_entries")
+
+            /** No entry name holds a newline: it is a file path in the store. */
+            const val NAME_SEPARATOR = "\n"
         }
     }
