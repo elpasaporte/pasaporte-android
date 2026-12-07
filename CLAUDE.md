@@ -8,6 +8,10 @@ An Android client for a `pass` / gopass password store kept in Git. It clones ov
 
 The build setup is copied from [notes-droid](https://github.com/parham-alvani/notes-droid); its CLAUDE.md explains the toolchain traps (JDK 17 only, AGP 9 built-in Kotlin, never apply `org.jetbrains.kotlin.android`). They all apply here.
 
+## Name and brand
+
+The repository is `elpasaporte/pasaporte-android`, and on the phone the app is "Pasaporte". The `applicationId` stays `me.parham1995.passwords`, and so do the Kotlin packages and the class names (`PasswordsApplication`, `PasswordsTheme`): a new `applicationId` is a new app to Android, and installed copies would not update. The launcher icon is the El Pasaporte logo (`brand/logo.svg` in `elpasaporte/.github`) as vector drawables, and the colour scheme in `ui/theme/Theme.kt` is the brand's, not Material You's.
+
 ## Commands — always `just`
 
 ```bash
@@ -36,7 +40,7 @@ Keep Android out of the three JVM modules. Their tests run in seconds, and anyth
 
 - **Never encrypt for fewer recipients than `.gpg-id` names.** `PasswordRepository.recipientsFor` refuses with `MissingRecipients`; do not add a fallback that encrypts for "whoever we have a key for". That silently locks other people out of a shared folder.
 - **Parsing an entry and formatting it again must round-trip** (`PassEntryTest`). A phone edit must not rewrite the shape of a file made on the desktop.
-- **Commit messages follow gopass's own wording**, so `gopass history` and `git log` read the same whichever device made the change; the store's history is mostly gopass's. They all come from `CommitMessages` in `core/data`; never write a commit string anywhere else. A write is `Save secret <name>: <reason>`: `Insert user supplied password` (new, typed), `Generate Password` (new, generated), `Edit with passwords-droid` (edit), `Create new entry` (wizard), `Move from <from> to <to>` (rename, named by the new place). A passkey added or its counter moved is `Save secret: <name>` (gopass's passkey store writes with no message). Delete is `Remove <name> from store.`; recipients are `Add Recipient <fingerprint>` / `Remove Recipient <fingerprint>`, plus `Update exported Public Keys` when `.public-keys` changes.
+- **Commit messages follow gopass's own wording**, so `gopass history` and `git log` read the same whichever device made the change; the store's history is mostly gopass's. They all come from `CommitMessages` in `core/data`; never write a commit string anywhere else. A write is `Save secret <name>: <reason>`: `Insert user supplied password` (new, typed), `Generate Password` (new, generated), `Edit with pasaporte-android` (edit), `Create new entry` (wizard), `Move from <from> to <to>` (rename, named by the new place). A passkey added or its counter moved is `Save secret: <name>` (gopass's passkey store writes with no message). Delete is `Remove <name> from store.`; recipients are `Add Recipient <fingerprint>` / `Remove Recipient <fingerprint>`, plus `Update exported Public Keys` when `.public-keys` changes.
 - **`.gpg-id` is written the way gopass writes it.** Comments and the order of kept ids stay; new recipients are full upper-case fingerprints, and exported keys are `.public-keys/<fingerprint>`.
 - **Re-encryption is all or nothing.** `setRecipients` encrypts everything in memory before writing, and puts files back from git if a write or the commit fails. A half re-encrypted tree breaks the next pull.
 - **A failed push is not a failed save.** The commit stays, `syncStatus` says so, and `SyncWorker` (WorkManager, unique, network-bound, exponential backoff) pulls with rebase and pushes. The desktop's gopass pushes after every change, so a rejected push is the normal case.

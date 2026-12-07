@@ -14,7 +14,7 @@ object CommitMessages {
     fun generate(name: String): String = save(name, "Generate Password")
 
     /** `gopass edit`, which says `Edited with <editor>`. */
-    fun edit(name: String): String = save(name, "Edit with passwords-droid")
+    fun edit(name: String): String = save(name, "Edit with pasaporte-android")
 
     /** `gopass create`, the wizard. */
     fun create(name: String): String = save(name, "Create new entry")

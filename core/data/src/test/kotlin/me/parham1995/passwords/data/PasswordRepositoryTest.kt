@@ -259,7 +259,7 @@ class PasswordRepositoryTest {
                         .call()
                         .toList()
                 assertThat(head[0].fullMessage).isEqualTo("Remove alias/parham from store.")
-                assertThat(head[1].fullMessage).isEqualTo("Save secret gh/parham: Edit with passwords-droid")
+                assertThat(head[1].fullMessage).isEqualTo("Save secret gh/parham: Edit with pasaporte-android")
             }
             assertThat(repo.items.value.map { it.name }).containsExactly("gh/parham", "github.com/parham")
         }
@@ -310,8 +310,8 @@ class PasswordRepositoryTest {
             val history = repo.history("github.com/parham")
             assertThat(history.map { it.message })
                 .containsExactly(
-                    "Save secret github.com/parham: Edit with passwords-droid",
-                    "Save secret github.com/parham: Edit with passwords-droid",
+                    "Save secret github.com/parham: Edit with pasaporte-android",
+                    "Save secret github.com/parham: Edit with pasaporte-android",
                     "seed",
                 ).inOrder()
             assertThat(
@@ -565,7 +565,7 @@ class PasswordRepositoryTest {
             assertThat(originMessages(4))
                 .containsExactly(
                     "Save secret c: Copy file c.txt",
-                    "Save secret a: Edit with passwords-droid",
+                    "Save secret a: Edit with pasaporte-android",
                     "Save secret b: Generate Password",
                     "Save secret a: Insert user supplied password",
                 ).inOrder()

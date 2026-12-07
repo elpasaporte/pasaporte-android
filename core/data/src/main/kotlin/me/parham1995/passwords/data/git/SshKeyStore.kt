@@ -66,7 +66,7 @@ class SshKeyStore(
     /** The line to paste into GitHub's deploy-key box. */
     fun publicKeyLine(): String? = publicFile.takeIf { it.isFile }?.readText()?.trim()
 
-    suspend fun generate(comment: String = "passwords-droid"): String =
+    suspend fun generate(comment: String = "pasaporte-android"): String =
         withContext(Dispatchers.IO) {
             val pair = SshKeyGenerator.generate().pair
             val pem =

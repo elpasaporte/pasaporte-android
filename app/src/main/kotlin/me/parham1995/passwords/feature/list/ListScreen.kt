@@ -115,7 +115,7 @@ fun ListScreen(
             TopAppBar(
                 title = {
                     Text(
-                        folder.substringAfterLast('/').ifEmpty { "Passwords" },
+                        folder.substringAfterLast('/').ifEmpty { "Pasaporte" },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

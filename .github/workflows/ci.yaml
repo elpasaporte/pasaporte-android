@@ -52,7 +52,7 @@ jobs:
       - run: ./gradlew assembleDebug
       - uses: actions/upload-artifact@v7
         with:
-          name: passwords-droid-debug
+          name: pasaporte-android-debug
           path: app/build/outputs/apk/debug/*.apk
 
   # R8 only runs on release builds, and the release workflow is the only other

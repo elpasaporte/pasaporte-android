@@ -240,7 +240,7 @@ class ShareRepository(
                                 "Authorization" to "Bearer " + String(secret),
                                 "Accept" to "application/vnd.github+json",
                                 "X-GitHub-Api-Version" to API_VERSION,
-                                "User-Agent" to "passwords-droid",
+                                "User-Agent" to "pasaporte-android",
                             ),
                         body = body,
                     ),

@@ -20,7 +20,7 @@ import me.parham1995.passwords.data.Settings
 
 /**
  * Who the phone's commits are by. Read on every commit, so a change applies to
- * the next one; left empty, commits are by `passwords-droid`.
+ * the next one; left empty, commits are by `pasaporte-android`.
  */
 @Composable
 internal fun GitAuthor(
@@ -37,7 +37,7 @@ internal fun GitAuthor(
             value = name,
             onValueChange = { name = it },
             label = { Text("Name") },
-            placeholder = { Text("passwords-droid") },
+            placeholder = { Text("pasaporte-android") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -45,7 +45,7 @@ internal fun GitAuthor(
             value = email,
             onValueChange = { email = it },
             label = { Text("Email") },
-            placeholder = { Text("passwords-droid@localhost") },
+            placeholder = { Text("pasaporte-android@localhost") },
             singleLine = true,
             isError = !emailValid,
             supportingText = {

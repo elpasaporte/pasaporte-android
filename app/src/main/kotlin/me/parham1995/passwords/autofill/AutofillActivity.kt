@@ -29,7 +29,7 @@ import me.parham1995.passwords.unlock.UnlockPrompts
 
 /**
  * Opened by autofill when a locked suggestion is chosen: unlock, decrypt that
- * entry, and return a dataset that fills the form. Also "Search Passwords"
+ * entry, and return a dataset that fills the form. Also "Search Pasaporte"
  * and saving what was typed into a form.
  *
  * The same view model and dialogs as the Credential Manager path; only how

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Passwords</string>
-    <string name="credman_search">Search Passwords</string>
+    <string name="app_name">Pasaporte</string>
+    <string name="credman_search">Search Pasaporte</string>
     <string name="autofill_save_unsupported">This form cannot be saved</string>
 </resources>

@@ -1,15 +1,15 @@
 <div align="center">
-   <img src="art/icon-512.png" alt="A panda hugging a golden padlock and holding a key" width="160">
-   <h1>Passwords Droid</h1>
-   <img alt="GitHub Actions Workflow Status" src="https://img.shields.io/github/actions/workflow/status/elpasaporte/passwords-droid/ci.yaml?style=for-the-badge&logo=github">
-   <img alt="License" src="https://img.shields.io/github/license/elpasaporte/passwords-droid?style=for-the-badge">
+   <img src="https://raw.githubusercontent.com/elpasaporte/.github/main/brand/logo.svg" alt="El Pasaporte logo: a passport with a key on its cover" width="160">
+   <h1>pasaporte-android</h1>
+   <img alt="GitHub Actions Workflow Status" src="https://img.shields.io/github/actions/workflow/status/elpasaporte/pasaporte-android/ci.yaml?style=for-the-badge&logo=github">
+   <img alt="License" src="https://img.shields.io/github/license/elpasaporte/pasaporte-android?style=for-the-badge">
 </div>
 
 ## Introduction
 
-An Android client for a [`pass`](https://www.passwordstore.org/) / [gopass](https://www.gopass.pw/) password store kept in a Git repository. It clones the store over SSH, decrypts entries with your OpenPGP key, and commits and pushes what you change on the phone — the same files, the same `.gpg-id` rules and the same commit messages as `pass` on the desktop.
+*Pasaporte* is Spanish for "passport". pasaporte-android is the Android app of [elpasaporte](https://github.com/elpasaporte), the tools that bring one gopass store to every device; on the phone it is called Pasaporte. It is an Android client for a [`pass`](https://www.passwordstore.org/) / [gopass](https://www.gopass.pw/) password store kept in a Git repository. It clones the store over SSH, decrypts entries with your OpenPGP key, and commits and pushes what you change on the phone — the same files, the same `.gpg-id` rules and the same commit messages as `pass` on the desktop.
 
-It is written for one modern phone rather than every phone: Android 14 and newer, Material You, and the phone's secure hardware for everything it keeps.
+It is written for one modern phone rather than every phone: Android 14 and newer, the El Pasaporte colours, and the phone's secure hardware for everything it keeps.
 
 ## Status
 

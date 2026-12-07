@@ -685,8 +685,8 @@ class PasswordRepository(
         val config = settings()
         val author =
             PersonIdent(
-                config.authorName.ifBlank { "passwords-droid" },
-                config.authorEmail.ifBlank { "passwords-droid@localhost" },
+                config.authorName.ifBlank { "pasaporte-android" },
+                config.authorEmail.ifBlank { "pasaporte-android@localhost" },
             )
         repo.commit(message, author, *paths.toTypedArray())
     }
