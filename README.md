@@ -81,6 +81,8 @@ just install   # onto the connected device
 
 The debug build is `me.parham1995.passwords.debug` and installs next to a release build, so trying a change never touches the copy holding real keys.
 
+A tag `vX.Y.Z` releases the app: the workflow `.github/workflows/release.yaml` builds it with the release key and publishes the APK, and the same build as an Android App Bundle (`pasaporte-X.Y.Z.aab`) for Google Play, on a GitHub release. The Play listing's texts are in `fastlane/metadata/android/en-US/`.
+
 ## Acknowledgements
 
 The design owes a lot to [Password Store](https://github.com/agrahn/Android-Password-Store) (GPL-3.0), whose `pass` compatibility and Keystore passphrase caching were the reference for this one. The passkey format and bytes are gopass's own `pkg/passkey`, tested against the shared vectors of [formato](https://github.com/elpasaporte/formato) (`just vectors` updates the pinned copy). Its `autofill-parser` is vendored unchanged in [`autofill-parser/`](autofill-parser/) (LGPL-3.0 with linking exception), and the privileged-browser lists come from Google and the Bitwarden community via Password Store.

@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   release:
-    name: Publish a signed APK
+    name: Publish a signed APK and bundle
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -52,7 +52,7 @@ jobs:
           PASSWORDS_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           PASSWORDS_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           PASSWORDS_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleRelease
+        run: ./gradlew assembleRelease bundleRelease
 
       # R8 only runs on release builds, so this is the only place the check
       # can happen -- and an APK that fails it looks perfectly healthy until
@@ -79,8 +79,22 @@ jobs:
             exit 1
           fi
 
+          # The bundle is what Google Play takes. Play App Signing keeps this
+          # same key, so a Play install, a GitHub APK and an F-Droid APK can
+          # update each other and reloj on the watch keeps its link.
+          aab="pasaporte-$version.aab"
+          mv app/build/outputs/bundle/release/app-release.aab "$aab"
+          sha256sum "$aab" > "$aab.sha256"
+          bundle=$(keytool -printcert -jarfile "$aab" \
+            | sed -n 's/.*SHA256: //p' | head -1 | tr -d ':' | tr 'A-F' 'a-f')
+          if [ "$bundle" != "$fingerprint" ]; then
+            echo "::error::$aab is signed with '$bundle', not the APK's '$fingerprint'."
+            exit 1
+          fi
+
           {
             echo "APK=$apk"
+            echo "AAB=$aab"
             echo "FINGERPRINT=$fingerprint"
           } >> "$GITHUB_ENV"
 
@@ -101,13 +115,15 @@ jobs:
           $FINGERPRINT
           \`\`\`
 
+          \`$AAB\` is the same build as an Android App Bundle, for Google Play.
+
           \`\`\`bash
           apksigner verify --print-certs $APK
           sha256sum -c $APK.sha256
           \`\`\`
           EOF
 
-          gh release create "$GITHUB_REF_NAME" "$APK" "$APK.sha256" \
+          gh release create "$GITHUB_REF_NAME" "$APK" "$APK.sha256" "$AAB" "$AAB.sha256" \
             --title "$GITHUB_REF_NAME" \
             --notes-file notes.md \
             --generate-notes

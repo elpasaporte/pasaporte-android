@@ -1,0 +1,16 @@
+Pasaporte is an Android client for a pass / gopass password store kept in a Git repository. It clones your store over SSH, decrypts entries with your own OpenPGP key, and commits and pushes what you change on the phone: the same files, the same .gpg-id rules and the same commit messages as gopass on the desktop.
+
+• Autofill in apps and in Chrome, and a Credential Manager provider for Android's sign-in sheet. Each entry stays locked until your fingerprint opens it.
+• Passkeys shared with gopass 1.17.6: a passkey made on the phone works on the desktop after the next sync, and the reverse.
+• Matching by name, with nothing decrypted: a site matches the folder named after its domain.
+• One-time codes (TOTP), password health, history from Git, files and attachments, gopass templates and create wizards.
+• Every entry is encrypted for every recipient in the nearest .gpg-id. A save that would leave one out is refused.
+• The SSH key and the OpenPGP keys are sealed by the phone's secure hardware, and there is no backup of any kind.
+
+Pasaporte has no server and no account, and it collects nothing: no analytics, no ads, no crash reports. It talks only to the Git server that you choose.
+
+You need a gopass or pass store in a Git repository that you can reach over SSH, and an OpenPGP key that can decrypt it. Pasaporte needs Android 14 or newer.
+
+On a Wear OS watch, Pasaporte installs reloj, a watch app that shows the one-time codes you pick on the phone, with a ring that counts down to the next code.
+
+Pasaporte is free software under the GPL-3.0: https://github.com/elpasaporte/pasaporte-android

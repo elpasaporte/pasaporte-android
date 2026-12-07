@@ -95,6 +95,10 @@ kage depends on `bcprov-jdk15to18`; PGPainless brings `bcprov-jdk18on`. The jdk1
 - `reloj_phone` is in `res/values/wear.xml`. `res/raw/keep.xml` keeps it in the release build: the resource shrinker drops it otherwise, and a `tools:keep` in `wear.xml` itself is ignored.
 - The Data Layer delivers only between apps with the same id and signing key, so reloj uses this app's id and its release must be signed with this app's key.
 
+## Releases and Google Play
+
+`just bump X.Y.Z`, commit `chore: release X.Y.Z`, tag `vX.Y.Z`. The release workflow publishes `passwords-X.Y.Z.apk` and `pasaporte-X.Y.Z.aab`, and refuses a bundle whose certificate differs from the APK's. Google Play takes the bundle; Play App Signing keeps this app's own release key (never a key Google makes), so a Play install, a GitHub APK and an F-Droid APK update each other and reloj keeps its link to the phone. reloj goes to Play as the Wear OS form factor of this same listing. The listing's texts are `fastlane/metadata/android/en-US/` (title at most 30 characters, short description at most 80).
+
 ## Tests
 
 Robolectric runs against SDK 34 (`core/data/src/test/resources/robolectric.properties`): it needs Java 21 to sandbox SDK 37 and the build is pinned to 17. There is no AndroidKeyStore under Robolectric, so code that seals things takes a `SecretBox` and tests pass a clear one.
