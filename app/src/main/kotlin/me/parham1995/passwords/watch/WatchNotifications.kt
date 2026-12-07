@@ -57,7 +57,7 @@ class WatchNotifications
                     0,
                     Intent(context, MainActivity::class.java)
                         .putExtra(MainActivity.EXTRA_OPEN_WATCH, true)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 )
             val notification =

@@ -4,6 +4,7 @@ import android.content.Context
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
 import me.parham1995.passwords.store.reloj.Protocol
 import javax.inject.Inject
@@ -17,10 +18,12 @@ class WatchLink
         @ApplicationContext private val context: Context,
     ) {
         /**
-         * Sends [payload] to the watches that run reloj and the number it
-         * reached; zero when none is reachable. Nearby watches only when there
-         * is one: a watch that is not nearby is reached through Google's
-         * cloud. A message is not stored by the Data Layer, unlike a data item.
+         * Sends [payload] to the nearby watches that run reloj and returns
+         * the number it reached; zero when none is nearby. A watch that is
+         * not nearby is left out on purpose: the Data Layer would reach it
+         * through Google's cloud, and the payload holds TOTP secrets. A
+         * message is not stored by the Data Layer, unlike a data item. Each
+         * watch is tried even when one fails; the first failure is thrown.
          */
         suspend fun send(payload: ByteArray): Int {
             val nodes =
@@ -29,9 +32,15 @@ class WatchLink
                     .getCapability(Protocol.WATCH_CAPABILITY, CapabilityClient.FILTER_REACHABLE)
                     .await()
                     .nodes
-            val targets = nodes.filter { it.isNearby }.ifEmpty { nodes }
+            val targets = nodes.filter { it.isNearby }
             val messages = Wearable.getMessageClient(context)
-            targets.forEach { messages.sendMessage(it.id, Protocol.ACCOUNTS_PATH, payload).await() }
+            val failures =
+                targets.mapNotNull { node ->
+                    runCatching { messages.sendMessage(node.id, Protocol.ACCOUNTS_PATH, payload).await() }
+                        .exceptionOrNull()
+                        ?.also { if (it is CancellationException) throw it }
+                }
+            failures.firstOrNull()?.let { throw it }
             return targets.size
         }
     }

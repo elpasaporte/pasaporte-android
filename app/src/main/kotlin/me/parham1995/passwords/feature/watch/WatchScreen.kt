@@ -126,13 +126,22 @@ private fun Status(state: WatchViewModel.State) {
                     "Sent ${state.accounts} code${if (state.accounts == 1) "" else "s"} to " +
                         "${state.watches} watch${if (state.watches == 1) "" else "es"}.",
                 )
-                if (state.skipped.isNotEmpty()) {
-                    Text(
-                        "Left out, no TOTP URI the watch can use: ${state.skipped.joinToString()}",
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
+                LeftOut("Left out, no TOTP URI the watch can use", state.noCode)
+                LeftOut("Left out, the key could not decrypt them", state.locked)
+                LeftOut("Unpicked, they no longer exist in the store", state.gone)
             }
     }
+}
+
+@Composable
+private fun LeftOut(
+    reason: String,
+    names: List<String>,
+) {
+    if (names.isEmpty()) return
+    Text(
+        "$reason: ${names.joinToString()}",
+        color = MaterialTheme.colorScheme.error,
+        style = MaterialTheme.typography.bodySmall,
+    )
 }

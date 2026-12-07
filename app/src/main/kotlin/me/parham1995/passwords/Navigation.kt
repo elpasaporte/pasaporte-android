@@ -3,10 +3,7 @@ package me.parham1995.passwords
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -87,7 +84,7 @@ class StartViewModel
     }
 
 @Composable
-fun PasswordsNavHost(openWatch: Boolean = false) {
+fun PasswordsNavHost(watchRequests: Int = 0) {
     val start: StartViewModel = hiltViewModel()
     val configured by start.configured.collectAsStateWithLifecycle()
     // Wait for settings, so a configured app never flashes the setup screen.
@@ -97,13 +94,9 @@ fun PasswordsNavHost(openWatch: Boolean = false) {
     // setup screen mid-clone -- cancelling it and leaving an empty list.
     val startDestination: Any = remember { if (ready) Entries else Setup }
     val nav = rememberNavController()
-    // Once per notification tap: a recreated activity has the same intent but its back stack restored.
-    var watchOpened by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (openWatch && ready && !watchOpened) {
-            watchOpened = true
-            nav.navigate(Watch)
-        }
+    // Once per tap on the watch's notification; MainActivity counts them.
+    LaunchedEffect(watchRequests) {
+        if (watchRequests > 0 && ready) nav.navigate(Watch) { launchSingleTop = true }
     }
     NavHost(navController = nav, startDestination = startDestination) {
         composable<Setup> {

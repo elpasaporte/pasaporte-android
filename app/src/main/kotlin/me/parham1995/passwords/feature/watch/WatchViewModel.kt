@@ -25,7 +25,8 @@ import javax.inject.Inject
 /**
  * Picks the entries whose one-time codes go to reloj on the watch, and sends
  * them. The choice is kept as names only; a send decrypts just the picked
- * entries and keeps nothing of them after the message is out.
+ * entries and wipes the payload bytes once the message is out. The decrypted
+ * strings stay on the heap until the garbage collector takes them.
  */
 @HiltViewModel
 class WatchViewModel
@@ -44,8 +45,12 @@ class WatchViewModel
             data class Sent(
                 val accounts: Int,
                 val watches: Int,
-                /** Picked entries with no TOTP URI the watch can use, or that could not be decrypted. */
-                val skipped: List<String>,
+                /** Picked entries with no TOTP URI the watch can use. */
+                val noCode: List<String>,
+                /** Picked entries the unlocked key could not decrypt. */
+                val locked: List<String>,
+                /** Picked entries that no longer exist, for example renamed on the desktop; they are unpicked. */
+                val gone: List<String>,
             ) : State
 
             data class Failed(
@@ -87,14 +92,16 @@ class WatchViewModel
                 }
             }
 
-        /** Sends the picked entries; with none picked, clears the watch. */
+        /**
+         * Sends the picked entries; with none picked, clears the watch. The
+         * choice is read from the store, not from [picked], which is empty
+         * until its first value arrives and would clear the watch.
+         */
         fun send() {
-            val first = picked.value.firstOrNull()
             _state.value = State.Sending
-            if (first == null) {
-                viewModelScope.launch { push(emptyList(), emptyList()) }
-            } else {
-                unlock(first)
+            viewModelScope.launch {
+                val first = settings.current().watchEntries.firstOrNull()
+                if (first == null) push(emptyList()) else unlock(first)
             }
         }
 
@@ -103,24 +110,31 @@ class WatchViewModel
             viewModelScope.launch {
                 settings.update { it.copy(watchEntries = emptyList()) }
                 _state.value = State.Sending
-                push(emptyList(), emptyList())
+                push(emptyList())
             }
 
         override fun onUnlocked(passphrase: CharArray?) {
             viewModelScope.launch {
                 try {
                     val accounts = mutableListOf<Account>()
-                    val skipped = mutableListOf<String>()
-                    picked.value.forEach { name ->
-                        val account =
-                            try {
-                                Account.of(name, repository.open(name, passphrase))
-                            } catch (_: PgpException) {
-                                null
+                    val noCode = mutableListOf<String>()
+                    val locked = mutableListOf<String>()
+                    val gone = mutableListOf<String>()
+                    settings.current().watchEntries.forEach { name ->
+                        if (!repository.exists(name)) {
+                            gone += name
+                            return@forEach
+                        }
+                        try {
+                            Account.of(name, repository.open(name, passphrase))?.let { accounts += it } ?: run {
+                                noCode += name
                             }
-                        if (account == null) skipped += name else accounts += account
+                        } catch (_: PgpException) {
+                            locked += name
+                        }
                     }
-                    push(accounts, skipped)
+                    if (gone.isNotEmpty()) settings.update { it.copy(watchEntries = it.watchEntries - gone.toSet()) }
+                    push(accounts, noCode, locked, gone)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -135,24 +149,28 @@ class WatchViewModel
             _state.value = if (message == "Locked") State.Idle else State.Failed(message)
         }
 
-        /** The payload holds every picked secret; it is wiped once sent, whatever happens. */
+        /** The payload holds every picked secret; its bytes are wiped once sent, whatever happens. */
         private suspend fun push(
             accounts: List<Account>,
-            skipped: List<String>,
+            noCode: List<String> = emptyList(),
+            locked: List<String> = emptyList(),
+            gone: List<String> = emptyList(),
         ) {
             val payload = AccountsPayload.encode(accounts)
             try {
                 val watches = link.send(payload)
                 _state.value =
                     if (watches == 0) {
-                        State.Failed("No watch with reloj is in reach.")
+                        State.Failed("No watch with reloj is nearby.")
                     } else {
-                        State.Sent(accounts.size, watches, skipped)
+                        State.Sent(accounts.size, watches, noCode, locked, gone)
                     }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiException) {
                 _state.value = State.Failed(e.message ?: "Google Play services could not reach the watch.")
+            } catch (e: Exception) {
+                _state.value = State.Failed(e.message ?: "Could not send to the watch.")
             } finally {
                 payload.fill(0)
             }
