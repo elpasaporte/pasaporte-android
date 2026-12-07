@@ -2,6 +2,7 @@ package me.parham1995.passwords.unlock
 
 import android.content.Context
 import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
+import android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import android.hardware.biometrics.BiometricPrompt
 import android.os.CancellationSignal
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -45,6 +46,45 @@ suspend fun authenticate(
                         errString: CharSequence,
                     ) {
                         if (continuation.isActive) continuation.resume(null)
+                    }
+                },
+            )
+    }
+
+/**
+ * Asks the user to prove it is them -- a strong biometric or the screen lock
+ * -- with nothing unlocked by it. For a passkey whose passphrase was still
+ * remembered: a site that signs in with it is told the user was verified.
+ *
+ * Returns whether the user passed.
+ */
+suspend fun verifyUser(
+    context: Context,
+    title: String,
+    subtitle: String,
+): Boolean =
+    suspendCancellableCoroutine { continuation ->
+        val cancel = CancellationSignal()
+        continuation.invokeOnCancellation { cancel.cancel() }
+        BiometricPrompt
+            .Builder(context)
+            .setTitle(title)
+            .setSubtitle(subtitle)
+            .setAllowedAuthenticators(BIOMETRIC_STRONG or DEVICE_CREDENTIAL)
+            .build()
+            .authenticate(
+                cancel,
+                context.mainExecutor,
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                        if (continuation.isActive) continuation.resume(true)
+                    }
+
+                    override fun onAuthenticationError(
+                        errorCode: Int,
+                        errString: CharSequence,
+                    ) {
+                        if (continuation.isActive) continuation.resume(false)
                     }
                 },
             )

@@ -15,14 +15,18 @@ import androidx.credentials.provider.Action
 import androidx.credentials.provider.BeginCreateCredentialRequest
 import androidx.credentials.provider.BeginCreateCredentialResponse
 import androidx.credentials.provider.BeginCreatePasswordCredentialRequest
+import androidx.credentials.provider.BeginCreatePublicKeyCredentialRequest
 import androidx.credentials.provider.BeginGetCredentialRequest
 import androidx.credentials.provider.BeginGetCredentialResponse
 import androidx.credentials.provider.BeginGetPasswordOption
+import androidx.credentials.provider.BeginGetPublicKeyCredentialOption
+import androidx.credentials.provider.CallingAppInfo
 import androidx.credentials.provider.CreateEntry
 import androidx.credentials.provider.CredentialEntry
 import androidx.credentials.provider.CredentialProviderService
 import androidx.credentials.provider.PasswordCredentialEntry
 import androidx.credentials.provider.ProviderClearCredentialStateRequest
+import androidx.credentials.provider.PublicKeyCredentialEntry
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,12 +35,16 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import me.parham1995.passwords.R
 import me.parham1995.passwords.data.PasswordRepository
+import me.parham1995.passwords.passkey.RpIds
+import me.parham1995.passwords.passkey.WebAuthn
 import me.parham1995.passwords.store.CredentialMatcher
+import me.parham1995.passwords.store.PasskeyNames
 import javax.inject.Inject
 
 /**
  * Answers Android's sign-in sheet -- and, through the platform's credential
- * autofill bridge, ordinary login forms -- from the store.
+ * autofill bridge, ordinary login forms -- from the store: passwords, and
+ * the passkeys gopass keeps in `passkeys/<rp-id>/<account>`.
  *
  * The first step only says *which* entries could fill the request, from their
  * names; nothing is decrypted, and no passphrase is needed to see the list.
@@ -87,6 +95,9 @@ class PasswordsCredentialService : CredentialProviderService() {
         }
         // Who asked and how many names matched -- never a secret, and it is
         // the only way to tell "not asked" from "asked, matched nothing".
+        request.beginGetCredentialOptions.filterIsInstance<BeginGetPublicKeyCredentialOption>().forEach { option ->
+            entries += passkeyEntries(option, caller, icon)
+        }
         Log.d(TAG, "request from ${caller?.packageName} as $target: ${entries.size} entries")
         val search = Action.Builder(getString(R.string.credman_search), CredentialActivity.search(this)).build()
         return BeginGetCredentialResponse
@@ -96,16 +107,48 @@ class PasswordsCredentialService : CredentialProviderService() {
             .build()
     }
 
+    /**
+     * The passkey entries the store has for the request's site, from their
+     * names (`passkeys/<rp-id>/<account>`); nothing is decrypted. Which
+     * passkey of an entry signs, and whether the site allows it, is decided
+     * once the entry is unlocked.
+     */
+    private fun passkeyEntries(
+        option: BeginGetPublicKeyCredentialOption,
+        caller: CallingAppInfo?,
+        icon: Icon,
+    ): List<CredentialEntry> {
+        caller ?: return emptyList()
+        val rpId =
+            runCatching {
+                val request = WebAuthn.parseRequest(option.requestJson)
+                val asking = callers.passkeyCaller(caller, option.clientDataHash)
+                if (asking.web) RpIds.resolve(asking.origin, request.rpId) else request.rpId
+            }.getOrNull() ?: return emptyList()
+        return PasskeyNames.namesFor(repository.items.value, rpId).map { item ->
+            PublicKeyCredentialEntry
+                .Builder(this, item.leaf, PasskeyActivity.get(this, item.name), option)
+                .setDisplayName(item.folder)
+                .setIcon(icon)
+                .build()
+        }
+    }
+
     override fun onBeginCreateCredentialRequest(
         request: BeginCreateCredentialRequest,
         cancellationSignal: CancellationSignal,
         callback: OutcomeReceiver<BeginCreateCredentialResponse, CreateCredentialException>,
     ) {
-        if (request !is BeginCreatePasswordCredentialRequest) {
-            callback.onError(CreateCredentialUnknownException("only passwords are kept here"))
-            return
-        }
-        val entry = CreateEntry.Builder(getString(R.string.app_name), CredentialActivity.create(this)).build()
+        val pending =
+            when (request) {
+                is BeginCreatePasswordCredentialRequest -> CredentialActivity.create(this)
+                is BeginCreatePublicKeyCredentialRequest -> PasskeyActivity.create(this)
+                else -> {
+                    callback.onError(CreateCredentialUnknownException("only passwords and passkeys are kept here"))
+                    return
+                }
+            }
+        val entry = CreateEntry.Builder(getString(R.string.app_name), pending).build()
         callback.onResult(BeginCreateCredentialResponse.Builder().addCreateEntry(entry).build())
     }
 

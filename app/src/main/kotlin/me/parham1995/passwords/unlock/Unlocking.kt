@@ -48,6 +48,14 @@ abstract class UnlockingViewModel(
     private val _prompt = MutableStateFlow<Prompt?>(null)
     val prompt: StateFlow<Prompt?> = _prompt.asStateFlow()
 
+    /**
+     * Whether the last unlock asked the user -- a fingerprint or the typed
+     * passphrase -- rather than using a passphrase still remembered. A
+     * passkey reports user verification only after one.
+     */
+    protected var userVerified: Boolean = false
+        private set
+
     /** Called with the passphrase (null for an unprotected key) once one is known. */
     protected abstract fun onUnlocked(passphrase: CharArray?)
 
@@ -55,6 +63,7 @@ abstract class UnlockingViewModel(
 
     protected fun unlock(name: String) =
         viewModelScope.launch {
+            userVerified = false
             val key = repository.keyFor(name)
             if (key == null) {
                 onUnlockFailed("No secret key is imported. Add one in Settings.")
@@ -74,6 +83,7 @@ abstract class UnlockingViewModel(
         val passphrase = cipher?.let { runCatching { unlocker.fromBiometric(key, it) }.getOrNull() }
         if (passphrase != null) {
             _prompt.value = null
+            userVerified = true
             onUnlocked(passphrase)
         } else {
             _prompt.value = Prompt.Typed(key, key.label(), wrong = false)
@@ -91,6 +101,7 @@ abstract class UnlockingViewModel(
             return@launch
         }
         unlocker.remember(key, passphrase)
+        userVerified = true
         val sealing = if (useBiometric) unlocker.sealingCipher() else null
         if (sealing != null) {
             _prompt.value = Prompt.Seal(key, sealing, passphrase)

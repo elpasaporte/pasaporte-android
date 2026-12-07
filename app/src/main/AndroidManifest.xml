@@ -40,6 +40,11 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:theme="@style/Theme.Passwords.Translucent" />
+        <activity
+            android:name=".credman.PasskeyActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@style/Theme.Passwords.Translucent" />
 
         <activity
             android:name=".autofill.AutofillActivity"

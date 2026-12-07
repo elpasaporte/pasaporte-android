@@ -24,18 +24,19 @@ just verify-apk
 ```text
 core/store/    kotlin("jvm")     pass file format, .gpg-id, TOTP, search, generator -- NO Android
 core/crypto/   kotlin("jvm")     PGPainless: encrypt, decrypt, key reading, .gpg-id matching -- NO Android
+core/passkey/  kotlin("jvm")     gopass passkeys: the passkey line, keys, CBOR/COSE, WebAuthn ceremonies -- NO Android
 core/data/     android-library   git (JGit + sshd), Keystore sealing, key ring, settings, repository
 autofill-parser/ android-library Password Store's form parser, VENDORED UNCHANGED -- do not edit, copy upstream over it
 app/           application       Compose UI, unlock flow, autofill + Credential Manager, DI wiring
 ```
 
-Keep Android out of the two JVM modules. Their tests run in seconds, and anything that touches the store format or the cryptography belongs there.
+Keep Android out of the three JVM modules. Their tests run in seconds, and anything that touches the store format or the cryptography belongs there.
 
 ## Rules that matter
 
 - **Never encrypt for fewer recipients than `.gpg-id` names.** `PasswordRepository.recipientsFor` refuses with `MissingRecipients`; do not add a fallback that encrypts for "whoever we have a key for". That silently locks other people out of a shared folder.
 - **Parsing an entry and formatting it again must round-trip** (`PassEntryTest`). A phone edit must not rewrite the shape of a file made on the desktop.
-- **Commit messages follow gopass's own wording**, so `gopass history` and `git log` read the same whichever device made the change; the store's history is mostly gopass's. They all come from `CommitMessages` in `core/data`; never write a commit string anywhere else. A write is `Save secret <name>: <reason>`: `Insert user supplied password` (new, typed), `Generate Password` (new, generated), `Edit with passwords-droid` (edit), `Create new entry` (wizard), `Move from <from> to <to>` (rename, named by the new place). Delete is `Remove <name> from store.`; recipients are `Add Recipient <fingerprint>` / `Remove Recipient <fingerprint>`, plus `Update exported Public Keys` when `.public-keys` changes.
+- **Commit messages follow gopass's own wording**, so `gopass history` and `git log` read the same whichever device made the change; the store's history is mostly gopass's. They all come from `CommitMessages` in `core/data`; never write a commit string anywhere else. A write is `Save secret <name>: <reason>`: `Insert user supplied password` (new, typed), `Generate Password` (new, generated), `Edit with passwords-droid` (edit), `Create new entry` (wizard), `Move from <from> to <to>` (rename, named by the new place). A passkey added or its counter moved is `Save secret: <name>` (gopass's passkey store writes with no message). Delete is `Remove <name> from store.`; recipients are `Add Recipient <fingerprint>` / `Remove Recipient <fingerprint>`, plus `Update exported Public Keys` when `.public-keys` changes.
 - **`.gpg-id` is written the way gopass writes it.** Comments and the order of kept ids stay; new recipients are full upper-case fingerprints, and exported keys are `.public-keys/<fingerprint>`.
 - **Re-encryption is all or nothing.** `setRecipients` encrypts everything in memory before writing, and puts files back from git if a write or the commit fails. A half re-encrypted tree breaks the next pull.
 - **A failed push is not a failed save.** The commit stays, `syncStatus` says so, and `SyncWorker` (WorkManager, unique, network-bound, exponential backoff) pulls with rebase and pushes. The desktop's gopass pushes after every change, so a rejected push is the normal case.
@@ -47,9 +48,21 @@ Keep Android out of the two JVM modules. Their tests run in seconds, and anythin
 
 ## Autofill: two services, on purpose
 
-`autofill/PasswordsAutofillService` (classic autofill) and `credman/PasswordsCredentialService` (Credential Manager) both ship. Chrome's "Autofill using another service" refuses the platform's credential autofill bridge (`AutofillManager isn't available` in its log), so a Credential Manager provider alone fills nothing in the browser. Do not remove the classic service on the theory that the bridge covers it. Both match entries with `CredentialMatcher` from names only, and both unlock through the shared `CredentialViewModel`.
+`autofill/PasswordsAutofillService` (classic autofill) and `credman/PasswordsCredentialService` (Credential Manager, passwords and passkeys; passkeys through `PasskeyActivity`) both ship. Chrome's "Autofill using another service" refuses the platform's credential autofill bridge (`AutofillManager isn't available` in its log), so a Credential Manager provider alone fills nothing in the browser. Do not remove the classic service on the theory that the bridge covers it. Both match entries with `CredentialMatcher` from names only, and both unlock through the shared `CredentialViewModel`.
 
 The suggestion icon is `ic_autofill_key`, a plain vector: an adaptive launcher icon draws as a blank square in the keyboard's inline chips.
+
+## Passkeys
+
+`core/passkey` is a port of gopass 1.17.6's `pkg/passkey`, and must stay byte-compatible with it: a passkey is one `passkey: <json>` line (schema `v` 1, gopass's member order, PKCS#8 keys in Go's encoding) in `passkeys/<rp-id>/<account>`; passkeys are also read from any other folder named `passkeys`; the AAGUID, flags (BE and BS always), `none` attestation and client data are gopass's. `GopassInteropTest` checks this against `gopass-1.17.6.json`, which gopass's own Go code made; regenerate it with gopass's `pkg/passkey` when the format changes, never by hand.
+
+- A line is only ever appended (`PasskeyLines.append`), or replaced to move a counting passkey's `signCount`; the rest of the entry is not touched, and members gopass may add later are kept. YAML entries get no passkey: gopass has none there.
+- The counter stays 0 for synced passkeys; a passkey with `signCount > 0` (gopass's opt-in `passkey.signcount`) is advanced and committed before it signs.
+- A browser on the privileged lists gives the origin and its own client data hash, which is what gets signed; any other app is `android:apk-key-hash:<sha256 of its certificate>` with its package name in the client data, and the site checks that. There is no Digital Asset Links lookup.
+- `RpIds.resolve` checks a page's RP ID against its origin with `CredentialMatcher.registrable`'s short suffix list; the browser has already checked it against the full public-suffix list.
+- Every use is user-verified (UV): the unlock asks for a fingerprint or the passphrase, else `verifyUser` asks for a fingerprint or the screen lock. Do not report UV without one of them.
+- Password autofill skips passkey entries (`CredentialMatcher` filters `PasskeyNames.isPasskeyName`), and `passkey` is a secret field, masked like a password.
+- BouncyCastle's lightweight API, not the JCA: Android's "BC" provider is cut down. `bcprov-jdk18on` is pinned to the version PGPainless brings.
 
 ## gopass create and passwordless entries
 

@@ -108,6 +108,7 @@ android {
 
 dependencies {
     implementation(projects.core.data)
+    implementation(projects.core.passkey)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.credentials)

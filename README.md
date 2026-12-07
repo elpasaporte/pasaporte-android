@@ -13,11 +13,12 @@ It is written for one modern phone rather than every phone: Android 14 and newer
 
 ## Status
 
-Early, and used daily on one phone. Set up, sync, browse, search, open, copy, edit, add, rename and delete work, with fingerprint unlock, and passwords fill into apps and Chrome. Passkeys come next (see [Roadmap](#roadmap)).
+Early, and used daily on one phone. Set up, sync, browse, search, open, copy, edit, add, rename and delete work, with fingerprint unlock, and passwords and passkeys fill into apps and Chrome.
 
 ## Features
 
 - **Autofill everywhere** — a classic autofill service for Chrome and apps, and a Credential Manager provider for Android's own sign-in sheet; suggestions appear in the keyboard, each stays locked until a fingerprint opens just that entry, and a login typed into a form can be saved as a new entry
+- **Passkeys, shared with gopass** — sign in with the passkeys gopass 1.17.6 or later keeps in `passkeys/<site>/<account>`, and save new ones there in the same format, so a passkey made on the phone works on the desktop after the next sync and the reverse; ES256, EdDSA and RS256, verified by a fingerprint or the screen lock at every use
 - **Matching by name, nothing decrypted** — a site matches the folder named after its domain (`work/github.com/me` fills on `github.com` and its subdomains), an app through its package read as a reversed domain; lookalikes such as `evilgithub.com` match nothing, and a browser is only believed about the page when it is a known, correctly signed browser
 - **Folders and icons** — browse the store as folders; top-level folders carry Lucide icons kept in `.icons.json`, which gopass ignores
 - **One-off share links** — share an entry's password or the whole entry as a link to a static [age](https://age-encryption.org) share page on GitHub Pages: it is encrypted on the phone to a fresh key that travels only in the link's `#` fragment, pushed with a fine-grained token, and expires after 7 days or when revoked; the page, its repository and the token are settings, empty until you fill them in
@@ -61,7 +62,7 @@ Early, and used daily on one phone. Set up, sync, browse, search, open, copy, ed
 
 - [x] Credential Manager provider for passwords
 - [x] Autofill service for Chrome and apps
-- [ ] Passkeys stored in the store, compatible with [Password Store's format](https://github.com/agrahn/Android-Password-Store/blob/main/PasskeyStorage.md)
+- [x] Passkeys stored in the store, in [gopass's format](https://github.com/gopasspw/gopass/blob/master/docs/commands/passkey.md)
 - [ ] Quick Settings tile and home-screen widget for one-time codes
 - [x] Wi-Fi QR codes, password health, entry history, files, templates, recipients
 - [ ] Diceware passphrases
@@ -81,7 +82,7 @@ The debug build is `me.parham1995.passwords.debug` and installs next to a releas
 
 ## Acknowledgements
 
-The design owes a lot to [Password Store](https://github.com/agrahn/Android-Password-Store) (GPL-3.0), whose `pass` compatibility, Keystore passphrase caching and passkey format were the reference for this one. Its `autofill-parser` is vendored unchanged in [`autofill-parser/`](autofill-parser/) (LGPL-3.0 with linking exception), and the privileged-browser lists come from Google and the Bitwarden community via Password Store.
+The design owes a lot to [Password Store](https://github.com/agrahn/Android-Password-Store) (GPL-3.0), whose `pass` compatibility and Keystore passphrase caching were the reference for this one. The passkey format and bytes are gopass's own `pkg/passkey`. Its `autofill-parser` is vendored unchanged in [`autofill-parser/`](autofill-parser/) (LGPL-3.0 with linking exception), and the privileged-browser lists come from Google and the Bitwarden community via Password Store.
 
 ## License
 
