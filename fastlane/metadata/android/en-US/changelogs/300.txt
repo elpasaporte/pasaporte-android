@@ -1,0 +1,1 @@
+Passkeys: sign in and register with the passkeys gopass 1.17.6 keeps in passkeys/<site>/<account>. A passkey made on the phone works with gopass on the desktop after a sync, and the reverse. Every use asks for a fingerprint, the passphrase or the screen lock.
