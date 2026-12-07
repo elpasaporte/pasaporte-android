@@ -1,0 +1,1 @@
+Pasaporte: the app has a new name, colours and icon, and lives at github.com/elpasaporte/pasaporte-android. Codes on the watch: pick one-time codes in Settings, Watch, and reloj shows them on a nearby Wear OS watch. The sign-in sheet names a passkey by its account.
