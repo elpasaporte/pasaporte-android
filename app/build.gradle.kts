@@ -54,7 +54,7 @@ android {
         versionName = "0.3.0"
 
         buildConfigField("String", "GIT_SHA", "\"${gitValue("rev-parse", "--short", "HEAD").ifEmpty { "unknown" }}\"")
-        buildConfigField("String", "REPOSITORY", "\"https://github.com/parham-alvani/passwords-droid\"")
+        buildConfigField("String", "REPOSITORY", "\"https://github.com/elpasaporte/passwords-droid\"")
     }
 
     signingConfigs {
