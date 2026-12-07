@@ -56,7 +56,7 @@ Early, and used daily on one phone. Set up, sync, browse, search, open, copy, ed
 2. Install the app, import `key.sec.asc` and enter the code.
 3. Enter the store's Git URL (for example `git@github.com:you/passwords.git`), generate the SSH key, and add it to the repository as a deploy key with **Allow write access** ticked.
 4. Clone.
-5. In **Settings → Passwords, passkeys and autofill**, choose Passwords as the preferred service. For Chrome, also turn on **Chrome → Settings → Autofill services → Autofill using another service**; without it Chrome fills from its own password manager only.
+5. In **Settings → Passwords, passkeys and autofill**, choose **Pasaporte** as the preferred service. For Chrome, also turn on **Chrome → Settings → Autofill services → Autofill using another service**; without it Chrome fills from its own password manager only.
 
 ## Roadmap
 
