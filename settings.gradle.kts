@@ -36,7 +36,7 @@ dependencyResolutionManagement {
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
-rootProject.name = "passwords-droid"
+rootProject.name = "pasaporte-android"
 
 include(":app")
 include(":autofill-parser")

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The night blue of the El Pasaporte avatar, lighter at the top. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M0,0 h108 v108 h-108 z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="54"
+                android:centerY="30"
+                android:gradientRadius="96"
+                android:type="radial">
+                <item
+                    android:color="#312E81"
+                    android:offset="0" />
+                <item
+                    android:color="#111633"
+                    android:offset="0.6" />
+                <item
+                    android:color="#0B1020"
+                    android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

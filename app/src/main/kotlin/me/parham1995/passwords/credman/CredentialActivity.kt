@@ -30,7 +30,7 @@ import me.parham1995.passwords.unlock.UnlockPrompts
 /**
  * What the system opens when an entry in its sign-in sheet is chosen: unlock,
  * decrypt that one entry, hand back its username and password, and close.
- * Also the "Search Passwords" action, and saving a login an app offers.
+ * Also the "Search Pasaporte" action, and saving a login an app offers.
  */
 @AndroidEntryPoint
 class CredentialActivity : ComponentActivity() {

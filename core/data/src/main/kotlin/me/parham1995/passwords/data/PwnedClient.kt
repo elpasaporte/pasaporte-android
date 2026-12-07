@@ -23,7 +23,7 @@ fun interface PwnedClient {
                     ).toURL().openConnection() as HttpURLConnection
                 try {
                     connection.setRequestProperty("Add-Padding", "true")
-                    connection.setRequestProperty("User-Agent", "passwords-droid")
+                    connection.setRequestProperty("User-Agent", "pasaporte-android")
                     connection.connectTimeout = TIMEOUT
                     connection.readTimeout = TIMEOUT
                     connection.inputStream.bufferedReader().use { it.readText() }
