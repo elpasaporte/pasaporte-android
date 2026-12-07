@@ -18,6 +18,7 @@ The repository is `elpasaporte/pasaporte-android`, and on the phone the app is "
 just doctor    # confirm the toolchain is usable
 just ci        # ktlint, android lint, tests, debug build
 just test      # unit tests (JVM + Robolectric)
+just vectors <formato checkout or commit>  # update the shared passkey vectors
 just fmt       # ktlint format
 just install   # debug build onto the connected device
 just verify-apk
@@ -58,7 +59,7 @@ The suggestion icon is `ic_autofill_key`, a plain vector: an adaptive launcher i
 
 ## Passkeys
 
-`core/passkey` is a port of gopass 1.17.6's `pkg/passkey`, and must stay byte-compatible with it: a passkey is one `passkey: <json>` line (schema `v` 1, gopass's member order, PKCS#8 keys in Go's encoding) in `passkeys/<rp-id>/<account>`; passkeys are also read from any other folder named `passkeys`; the AAGUID, flags (BE and BS always), `none` attestation and client data are gopass's. `GopassInteropTest` checks this against `gopass-1.17.6.json`, which gopass's own Go code made; regenerate it with gopass's `pkg/passkey` when the format changes, never by hand.
+`core/passkey` is a port of gopass 1.17.6's `pkg/passkey`, and must stay byte-compatible with it: a passkey is one `passkey: <json>` line (schema `v` 1, gopass's member order, PKCS#8 keys in Go's encoding) in `passkeys/<rp-id>/<account>`; passkeys are also read from any other folder named `passkeys`; the AAGUID, flags (BE and BS always), `none` attestation and client data are gopass's. `GopassInteropTest` checks this against `core/passkey/src/test/resources/gopass-1.17.6.json`, a pinned copy of the shared vectors of [formato](https://github.com/elpasaporte/formato), which gopass's own Go code made: lines, PKCS#8 keys, secrets, authenticator data, signatures and both ceremonies' options and responses. `VECTORS_REF` beside it names the formato commit. Never edit either by hand: `just vectors <formato checkout>` copies the file as committed at the checkout's HEAD, `just vectors <commit>` downloads it from GitHub at that full commit hash, and both write `VECTORS_REF`. CI does not compare the copy with formato yet, because formato is not public; a CI step that downloads the file at `VECTORS_REF` and fails on a difference is the follow-up.
 
 - A line is only ever appended (`PasskeyLines.append`), or replaced to move a counting passkey's `signCount`; the rest of the entry is not touched, and members gopass may add later are kept. YAML entries get no passkey: gopass has none there.
 - The counter stays 0 for synced passkeys; a passkey with `signCount > 0` (gopass's opt-in `passkey.signcount`) is advanced and committed before it signs.

@@ -83,7 +83,7 @@ The debug build is `me.parham1995.passwords.debug` and installs next to a releas
 
 ## Acknowledgements
 
-The design owes a lot to [Password Store](https://github.com/agrahn/Android-Password-Store) (GPL-3.0), whose `pass` compatibility and Keystore passphrase caching were the reference for this one. The passkey format and bytes are gopass's own `pkg/passkey`. Its `autofill-parser` is vendored unchanged in [`autofill-parser/`](autofill-parser/) (LGPL-3.0 with linking exception), and the privileged-browser lists come from Google and the Bitwarden community via Password Store.
+The design owes a lot to [Password Store](https://github.com/agrahn/Android-Password-Store) (GPL-3.0), whose `pass` compatibility and Keystore passphrase caching were the reference for this one. The passkey format and bytes are gopass's own `pkg/passkey`, tested against the shared vectors of [formato](https://github.com/elpasaporte/formato) (`just vectors` updates the pinned copy). Its `autofill-parser` is vendored unchanged in [`autofill-parser/`](autofill-parser/) (LGPL-3.0 with linking exception), and the privileged-browser lists come from Google and the Bitwarden community via Password Store.
 
 ## License
 

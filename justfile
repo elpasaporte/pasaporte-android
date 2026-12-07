@@ -40,6 +40,10 @@ release *args:
 test *args:
     ./gradlew test {{ args }}
 
+# copy formato's passkey vectors from a local checkout, or download them at a formato commit
+vectors from:
+    ./tools/vectors.sh {{ quote(from) }}
+
 [group('lint')]
 [private]
 ktlint:
