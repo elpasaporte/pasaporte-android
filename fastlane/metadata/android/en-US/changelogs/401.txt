@@ -1,0 +1,1 @@
+Each release now also carries an Android App Bundle, the build that Google Play installs. It is signed with the same key as the APK, so Play, GitHub and F-Droid installs update each other.
