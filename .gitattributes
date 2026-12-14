@@ -1,0 +1,2 @@
+# The EFF word list is pinned by its SHA-256 (PassphraseGeneratorTest): never let git touch its line endings.
+core/store/src/main/resources/me/parham1995/passwords/store/eff_large_wordlist.txt -text
