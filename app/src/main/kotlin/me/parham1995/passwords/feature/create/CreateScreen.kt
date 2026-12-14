@@ -66,6 +66,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.parham1995.passwords.store.CreateWizard
 import me.parham1995.passwords.store.CreateWizard.Attribute
 import me.parham1995.passwords.store.LoginMethods
+import me.parham1995.passwords.ui.GeneratorChoice
+import me.parham1995.passwords.ui.passphraseStrength
 
 /**
  * The new-entry flow: choose a `gopass create` template or the plain form,
@@ -326,6 +328,7 @@ private fun PasswordField(
         if (!answer.present) return
     }
     var revealed by remember { mutableStateOf(false) }
+    val generatedPassphrase = answer.passphrase && answer.value.isNotEmpty() && answer.value == answer.generated
     // Generated passwords are not held to min and max, as in gopass.
     val error =
         if (answer.value == answer.generated) {
@@ -350,12 +353,25 @@ private fun PasswordField(
         state = state,
         label = { Text(attribute.label) },
         isError = error != null,
-        supportingText = error?.let { { Text(it) } },
+        supportingText =
+            error?.let { { Text(it) } }
+                ?: if (generatedPassphrase) {
+                    { Text(passphraseStrength(WizardForm.lengthOf(attribute, answer))) }
+                } else {
+                    null
+                },
         textStyle = TextStyle(fontFamily = FontFamily.Monospace),
         textObfuscationMode = if (revealed) TextObfuscationMode.Visible else TextObfuscationMode.System,
         trailingIcon = { TextButton(onClick = { revealed = !revealed }) { Text(if (revealed) "Hide" else "Show") } },
         modifier = Modifier.fillMaxWidth(),
     )
+    if (!attribute.alwaysPrompt && attribute.charset.isEmpty()) {
+        GeneratorChoice(
+            passphrase = answer.passphrase,
+            onChoose = { viewModel.choosePassphrase(attribute, it) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
     if (!attribute.alwaysPrompt) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
@@ -367,8 +383,8 @@ private fun PasswordField(
                         ) { a -> a.copy(length = v.filter(Char::isDigit).take(3)) }
                     }
                 },
-                label = { Text("Length") },
-                placeholder = { Text(WizardForm.defaultLength(attribute).toString()) },
+                label = { Text(if (answer.passphrase) "Words" else "Length") },
+                placeholder = { Text(WizardForm.defaultLength(attribute, answer).toString()) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.width(120.dp),

@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import me.parham1995.passwords.data.CommitMessages
 import me.parham1995.passwords.data.MissingRecipients
 import me.parham1995.passwords.data.PasswordRepository
+import me.parham1995.passwords.data.SettingsStore
 import me.parham1995.passwords.store.CreateWizard
 import javax.inject.Inject
 
@@ -25,6 +26,7 @@ class CreateViewModel
     @Inject
     constructor(
         private val repository: PasswordRepository,
+        private val settings: SettingsStore,
     ) : ViewModel() {
         data class State(
             /** The templates to choose from; null while they are read. */
@@ -47,7 +49,11 @@ class CreateViewModel
         /** The saved name, once saved. */
         val done: StateFlow<String?> = _done.asStateFlow()
 
+        /** The last choice of what Generate makes, from the settings. */
+        private var passphrase = false
+
         init {
+            viewModelScope.launch { settings.settings.collect { passphrase = it.generatePassphrase } }
             viewModelScope.launch {
                 val templates =
                     try {
@@ -63,7 +69,7 @@ class CreateViewModel
 
         fun pick(template: CreateWizard.Template) =
             _state.update {
-                State(templates = it.templates, form = WizardForm.start(template))
+                State(templates = it.templates, form = WizardForm.start(template, passphrase))
             }
 
         /** Back to the template list, forgetting what was typed. */
@@ -71,6 +77,15 @@ class CreateViewModel
 
         fun edit(transform: (WizardForm) -> WizardForm) =
             _state.update { state -> state.form?.let { state.copy(form = transform(it), error = null) } ?: state }
+
+        /** Switches what Generate makes for [attribute], and remembers the choice for the next entry. */
+        fun choosePassphrase(
+            attribute: CreateWizard.Attribute,
+            passphrase: Boolean,
+        ) {
+            edit { it.choosePassphrase(attribute, passphrase) }
+            viewModelScope.launch { settings.update { it.copy(generatePassphrase = passphrase) } }
+        }
 
         fun dismissExists() = _state.update { it.copy(exists = null) }
 

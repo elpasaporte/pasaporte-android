@@ -23,7 +23,9 @@ import me.parham1995.passwords.crypto.PgpException
 import me.parham1995.passwords.data.CommitMessages
 import me.parham1995.passwords.data.MissingRecipients
 import me.parham1995.passwords.data.PasswordRepository
+import me.parham1995.passwords.data.SettingsStore
 import me.parham1995.passwords.store.PassEntry
+import me.parham1995.passwords.store.PassphraseGenerator
 import me.parham1995.passwords.store.PasswordGenerator
 import me.parham1995.passwords.store.Templates
 import me.parham1995.passwords.unlock.Unlocker
@@ -39,6 +41,7 @@ class EditViewModel
         repository: PasswordRepository,
         unlocker: Unlocker,
         private val watch: WatchSelection,
+        private val settings: SettingsStore,
     ) : UnlockingViewModel(repository, unlocker) {
         @AssistedFactory
         interface Factory {
@@ -63,6 +66,10 @@ class EditViewModel
             val fields: List<Row> = emptyList(),
             /** Written back as a gopass YAML body, because it was read as one. */
             val yaml: Boolean = false,
+            /** Generate makes a diceware passphrase rather than a random password. */
+            val passphrase: Boolean = false,
+            /** The last password the generator made: a new entry saved with it says "Generate Password". */
+            val generated: String? = null,
             val loading: Boolean = false,
             val saving: Boolean = false,
             val error: String? = null,
@@ -113,25 +120,45 @@ class EditViewModel
         /** The entry as read, so a save rewrites only what changed. */
         private var loaded: PassEntry? = null
 
-        /** The last password the generator made: a new entry saved with it says "Generate Password". */
-        private var generatedPassword: String? = null
-
         init {
             if (original == null) {
                 _form.update {
-                    it.copy(
-                        password = PasswordGenerator.generate().also { generatedPassword = it },
-                        fields = rows(listOf(PassEntry.Field("login", ""), PassEntry.Field("url", ""))),
-                    )
+                    it.copy(fields = rows(listOf(PassEntry.Field("login", ""), PassEntry.Field("url", "")))).generated()
                 }
             } else {
                 unlock(original)
+            }
+            viewModelScope.launch {
+                val passphrase = settings.current().generatePassphrase
+                // A new entry's first password follows the last choice, unless it was already typed over.
+                _form.update { form ->
+                    val fresh = original == null && form.password == form.generated
+                    form.copy(passphrase = passphrase).let { if (fresh && passphrase) it.generated() else it }
+                }
             }
         }
 
         fun edit(transform: (Form) -> Form) = _form.update { transform(it).copy(error = null) }
 
-        fun generate() = edit { it.copy(password = PasswordGenerator.generate().also { generatedPassword = it }) }
+        fun generate() = edit { it.generated() }
+
+        /**
+         * Switches what Generate makes, and remembers the choice. A password the
+         * generator made and nobody changed is made again in the new kind;
+         * anything typed or read from the store is left alone.
+         */
+        fun choosePassphrase(passphrase: Boolean) {
+            edit { form ->
+                val chosen = form.copy(passphrase = passphrase)
+                if (form.generated != null && form.password == form.generated) chosen.generated() else chosen
+            }
+            viewModelScope.launch { settings.update { it.copy(generatePassphrase = passphrase) } }
+        }
+
+        private fun Form.generated(): Form {
+            val made = if (passphrase) PassphraseGenerator.generate() else PasswordGenerator.generate()
+            return copy(password = made, generated = made)
+        }
 
         fun editField(
             id: Long,
@@ -206,7 +233,7 @@ class EditViewModel
                         notes = form.notes.trimEnd(),
                         yaml = form.yaml,
                     )
-                val generated = original == null && form.password == generatedPassword
+                val generated = original == null && form.password == form.generated
                 // A new entry in a folder with a .pass-template is shaped by it, as
                 // `gopass generate` does -- unless something was typed beyond
                 // the password, which then wins.

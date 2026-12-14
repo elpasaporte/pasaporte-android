@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# Checks that R8 left the classes nothing references by symbol.
+# Checks that R8 left the classes nothing references by symbol, and that the
+# EFF word list the passphrase generator reads is packaged.
 #
 # The SSH transport is held together by name lookups: sshd asks for its
 # Ed25519 provider as the string "net.i2p.crypto.eddsa.EdDSASecurityProvider",
@@ -57,4 +58,12 @@ if [ ${#missing[@]} -ne 0 ]; then
     exit 1
 fi
 
-echo "$(basename "$apk"): all ${#required[@]} reflectively-loaded classes survived R8"
+# The passphrase generator reads the EFF word list from the class path, by its
+# absolute path; without it Generate fails only when a passphrase is chosen.
+wordlist="me/parham1995/passwords/store/eff_large_wordlist.txt"
+if ! unzip -l "$apk" "$wordlist" >/dev/null 2>&1; then
+    echo "The APK has no $wordlist: the passphrase generator cannot work." >&2
+    exit 1
+fi
+
+echo "$(basename "$apk"): all ${#required[@]} reflectively-loaded classes survived R8, and the word list is there"

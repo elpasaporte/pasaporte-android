@@ -3,6 +3,7 @@ package me.parham1995.passwords.feature.create
 import com.google.common.truth.Truth.assertThat
 import me.parham1995.passwords.store.CreateWizard
 import me.parham1995.passwords.store.CreateWizard.Answer
+import me.parham1995.passwords.store.PassphraseGenerator
 import org.junit.Test
 
 class WizardFormTest {
@@ -67,6 +68,42 @@ class WizardFormTest {
     }
 
     @Test
+    fun `a passphrase is six words of the EFF list and still counts as generated`() {
+        val attribute = attribute(website, "password")
+        val form = WizardForm.start(website, passphrase = true)
+        val answer = form.password(attribute)
+        assertThat(answer.passphrase).isTrue()
+        assertThat(answer.value).isEqualTo(answer.generated)
+        assertThat(isPassphrase(answer.value, words = 6)).isTrue()
+        assertThat(form.answers()["password"]).isEqualTo(Answer.Generated(answer.value))
+    }
+
+    @Test
+    fun `switching to a passphrase makes the untouched password again, in words`() {
+        val attribute = attribute(website, "password")
+        var form = WizardForm.start(website).withPassword(attribute) { it.copy(length = "30") }
+        form = form.choosePassphrase(attribute, true)
+        val answer = form.password(attribute)
+        assertThat(answer.length).isEmpty()
+        assertThat(isPassphrase(answer.value, words = 6)).isTrue()
+        form = form.withPassword(attribute) { it.copy(length = "8") }.generate(attribute)
+        assertThat(isPassphrase(form.password(attribute).value, words = 8)).isTrue()
+    }
+
+    @Test
+    fun `switching keeps a typed password, and never applies to a charset`() {
+        val attribute = attribute(website, "password")
+        val typed = WizardForm.start(website).withPassword(attribute) { it.copy(value = "mine") }
+        assertThat(typed.choosePassphrase(attribute, true).password(attribute).value).isEqualTo("mine")
+
+        val digits = attribute(pin, "password")
+        val form = WizardForm.start(pin, passphrase = true)
+        assertThat(form.password(digits).passphrase).isFalse()
+        assertThat(form.choosePassphrase(digits, true)).isEqualTo(form)
+        assertThat(form.password(digits).value).matches("[0-9]{4}")
+    }
+
+    @Test
     fun `an edited password is typed, not generated`() {
         val attribute = attribute(website, "password")
         val form = WizardForm.start(website).withPassword(attribute) { it.copy(value = it.value + "x") }
@@ -109,5 +146,28 @@ class WizardFormTest {
         assertThat(WizardForm.lengthError(url, "a".repeat(256))).isEqualTo("Too long (at most 255)")
         val username = attribute(website, "username")
         assertThat(WizardForm.lengthError(username, "é")).isNull()
+    }
+
+    /** [words] words of the list joined by hyphens; the list has hyphenated words of its own, so it is matched, not split. */
+    private fun isPassphrase(
+        value: String,
+        words: Int,
+    ): Boolean {
+        val list = PassphraseGenerator.words.sortedByDescending { it.length }
+
+        fun matches(
+            rest: String,
+            left: Int,
+        ): Boolean =
+            if (left == 0) {
+                rest.isEmpty()
+            } else {
+                list.any { word ->
+                    rest.startsWith(word) &&
+                        (if (left == 1) rest.length == word.length else rest.startsWith("$word-")) &&
+                        matches(rest.removePrefix(word).removePrefix("-"), left - 1)
+                }
+            }
+        return matches(value, words)
     }
 }

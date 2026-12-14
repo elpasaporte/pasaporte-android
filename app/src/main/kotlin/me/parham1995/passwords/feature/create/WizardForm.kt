@@ -3,6 +3,7 @@ package me.parham1995.passwords.feature.create
 import me.parham1995.passwords.store.CreateWizard
 import me.parham1995.passwords.store.CreateWizard.Answer
 import me.parham1995.passwords.store.CreateWizard.Attribute
+import me.parham1995.passwords.store.PassphraseGenerator
 import me.parham1995.passwords.store.PasswordGenerator
 
 /**
@@ -26,8 +27,10 @@ data class WizardForm(
         val generated: String? = null,
         /** Off for an `optional` password the account does not have (SSO, social login). */
         val present: Boolean = true,
-        /** The length to generate, as typed; empty is [defaultLength]. */
+        /** The length to generate, as typed: characters, or words for a passphrase; empty is [defaultLength]. */
         val length: String = "",
+        /** Generate makes a diceware passphrase; never for an attribute with a `charset`, which says what to use. */
+        val passphrase: Boolean = false,
     )
 
     fun text(attribute: Attribute): String = texts[attribute.name].orEmpty()
@@ -51,9 +54,24 @@ data class WizardForm(
     /** Generates a password for [attribute] at the length asked for. */
     fun generate(attribute: Attribute): WizardForm =
         withPassword(attribute) { answer ->
-            val made = generatePassword(attribute, lengthOf(attribute, answer))
+            val made = generatePassword(attribute, answer)
             answer.copy(value = made, generated = made)
         }
+
+    /**
+     * Switches what Generate makes for [attribute]. A password the generator
+     * made and nobody changed is made again in the new kind, and a typed
+     * length is dropped: characters are not words.
+     */
+    fun choosePassphrase(
+        attribute: Attribute,
+        passphrase: Boolean,
+    ): WizardForm {
+        if (attribute.charset.isNotEmpty()) return this
+        val answer = password(attribute)
+        val chosen = withPassword(attribute) { it.copy(passphrase = passphrase, length = "") }
+        return if (answer.generated != null && answer.value == answer.generated) chosen.generate(attribute) else chosen
+    }
 
     /** The answers as [CreateWizard.create] takes them; a required password left empty is no answer. */
     fun answers(): Map<String, Answer> =
@@ -74,9 +92,23 @@ data class WizardForm(
         if (nameEdited) this else copy(name = CreateWizard.nameOf(template, answers()).orEmpty())
 
     companion object {
-        /** A fresh form: the first option of each choice chosen, passwords generated unless the template says to ask. */
-        fun start(template: CreateWizard.Template): WizardForm {
-            var form = WizardForm(template)
+        /**
+         * A fresh form: the first option of each choice chosen, passwords
+         * generated unless the template says to ask, as passphrases when
+         * [passphrase] and the attribute names no `charset`.
+         */
+        fun start(
+            template: CreateWizard.Template,
+            passphrase: Boolean = false,
+        ): WizardForm {
+            var form =
+                WizardForm(
+                    template,
+                    passwords =
+                        template.attributes
+                            .filter { it.type == Attribute.PASSWORD && it.charset.isEmpty() }
+                            .associate { it.name to PasswordAnswer(passphrase = passphrase) },
+                )
             template.attributes.forEach { attribute ->
                 when (attribute.type) {
                     Attribute.CHOICE ->
@@ -90,9 +122,16 @@ data class WizardForm(
             return form.followName()
         }
 
-        /** gopass offers 4 characters for a charset, and this app's usual 24 otherwise. */
-        fun defaultLength(attribute: Attribute): Int =
-            if (attribute.charset.isNotEmpty()) CreateWizard.CHARSET_LENGTH else PasswordGenerator.Options().length
+        /** gopass offers 4 characters for a charset, this app's usual 24 otherwise, and 6 words for a passphrase. */
+        fun defaultLength(
+            attribute: Attribute,
+            answer: PasswordAnswer = PasswordAnswer(),
+        ): Int =
+            when {
+                attribute.charset.isNotEmpty() -> CreateWizard.CHARSET_LENGTH
+                answer.passphrase -> PassphraseGenerator.Options().words
+                else -> PasswordGenerator.Options().length
+            }
 
         /** The length to generate: what was typed when it is usable, else [defaultLength]. */
         fun lengthOf(
@@ -101,21 +140,31 @@ data class WizardForm(
         ): Int =
             answer.length
                 .toIntOrNull()
-                ?.takeIf { it in minLength(attribute)..MAX_LENGTH }
-                ?: defaultLength(attribute)
+                ?.takeIf { it in minLength(attribute, answer)..maxLength(attribute, answer) }
+                ?: defaultLength(attribute, answer)
 
         /** Short enough is no good: the generator puts one of each class it uses in every password. */
-        private fun minLength(attribute: Attribute): Int = if (attribute.charset.isNotEmpty()) 1 else MIN_GENERATED
+        private fun minLength(
+            attribute: Attribute,
+            answer: PasswordAnswer,
+        ): Int = if (attribute.charset.isNotEmpty() || answer.passphrase) 1 else MIN_GENERATED
+
+        private fun maxLength(
+            attribute: Attribute,
+            answer: PasswordAnswer,
+        ): Int = if (attribute.charset.isEmpty() && answer.passphrase) MAX_WORDS else MAX_LENGTH
 
         private fun generatePassword(
             attribute: Attribute,
-            length: Int,
-        ): String =
-            if (attribute.charset.isNotEmpty()) {
-                CreateWizard.generatePassword(attribute, length)
-            } else {
-                PasswordGenerator.generate(PasswordGenerator.Options(length = length))
+            answer: PasswordAnswer,
+        ): String {
+            val length = lengthOf(attribute, answer)
+            return when {
+                attribute.charset.isNotEmpty() -> CreateWizard.generatePassword(attribute, length)
+                answer.passphrase -> PassphraseGenerator.generate(PassphraseGenerator.Options(words = length))
+                else -> PasswordGenerator.generate(PasswordGenerator.Options(length = length))
             }
+        }
 
         /**
          * gopass's min and max for typed text, in UTF-8 bytes; null when it fits.
@@ -136,5 +185,6 @@ data class WizardForm(
 
         private const val MIN_GENERATED = 4
         private const val MAX_LENGTH = 128
+        private const val MAX_WORDS = 20
     }
 }

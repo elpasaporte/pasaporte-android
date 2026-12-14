@@ -42,6 +42,7 @@ Early, and used daily on one phone. Set up, sync, browse, search, open, copy, ed
 - **Careful clipboard** — copies are marked sensitive so the keyboard and the system preview do not show them, and are cleared after a timeout unless something else was copied since
 - **Fuzzy search** over the whole store, ranked like a fuzzy finder
 - **Password generator** that guarantees every requested character class
+- **Passphrases** — Generate can make a diceware passphrase instead: six words from the [EFF large word list](https://www.eff.org/dice) (7,776 words, about 12.9 bits each, so about 78 bits), the same list gopass's `--xkcd` generator uses; the screen shows the strength, and the choice is remembered
 - **No screenshots** — `FLAG_SECURE` on every screen, a blank card in Recents
 - **Imports keys as you have them** — an armored or binary export, or a backup locked with a code (OpenKeychain's "Backup key", `gpg --symmetric`)
 

@@ -40,6 +40,8 @@ data class Settings(
      * each send and never kept.
      */
     val watchEntries: List<String> = emptyList(),
+    /** Generate makes an EFF diceware passphrase instead of a random password; the last choice made. */
+    val generatePassphrase: Boolean = false,
 ) {
     val isConfigured: Boolean get() = remoteUrl.isNotBlank()
 }
@@ -69,6 +71,7 @@ class SettingsStore
                 prefs[SHARE_BRANCH] = next.shareBranch
                 prefs[SHARE_PREFIX] = next.sharePrefix
                 prefs[WATCH_ENTRIES] = next.watchEntries.joinToString(NAME_SEPARATOR)
+                prefs[GENERATE_PASSPHRASE] = next.generatePassphrase
             }
         }
 
@@ -88,6 +91,7 @@ class SettingsStore
                 sharePrefix = this[SHARE_PREFIX] ?: defaults.sharePrefix,
                 watchEntries =
                     this[WATCH_ENTRIES]?.split(NAME_SEPARATOR)?.filter { it.isNotEmpty() } ?: defaults.watchEntries,
+                generatePassphrase = this[GENERATE_PASSPHRASE] ?: defaults.generatePassphrase,
             )
         }
 
@@ -103,6 +107,8 @@ class SettingsStore
             val SHARE_REPOSITORY = stringPreferencesKey("share_repository")
             val SHARE_BRANCH = stringPreferencesKey("share_branch")
             val SHARE_PREFIX = stringPreferencesKey("share_prefix")
+
+            val GENERATE_PASSPHRASE = booleanPreferencesKey("generate_passphrase")
 
             /** A string, not a string set: a set would lose the order. */
             val WATCH_ENTRIES = stringPreferencesKey("watch_entries")

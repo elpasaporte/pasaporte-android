@@ -27,7 +27,7 @@ just verify-apk
 ## Modules
 
 ```text
-core/store/    kotlin("jvm")     pass file format, .gpg-id, TOTP, search, generator, reloj's payload -- NO Android
+core/store/    kotlin("jvm")     pass file format, .gpg-id, TOTP, search, generators, reloj's payload -- NO Android
 core/crypto/   kotlin("jvm")     PGPainless: encrypt, decrypt, key reading, .gpg-id matching -- NO Android
 core/passkey/  kotlin("jvm")     gopass passkeys: the passkey line, keys, CBOR/COSE, WebAuthn ceremonies -- NO Android
 core/data/     android-library   git (JGit + sshd), Keystore sealing, key ring, settings, repository
@@ -68,6 +68,15 @@ The suggestion icon is `ic_autofill_key`, a plain vector: an adaptive launcher i
 - Every use is user-verified (UV): the unlock asks for a fingerprint or the passphrase, else `verifyUser` asks for a fingerprint or the screen lock. Do not report UV without one of them.
 - Password autofill skips passkey entries (`CredentialMatcher` filters `PasskeyNames.isPasskeyName`), and `passkey` is a secret field, masked like a password.
 - BouncyCastle's lightweight API, not the JCA: Android's "BC" provider is cut down. `bcprov-jdk18on` is pinned to the version PGPainless brings.
+
+## Passphrases
+
+`PassphraseGenerator` in `core/store` draws words from the EFF large word list with `SecureRandom.nextInt(bound)`, which has no modulo bias. The list is `core/store/src/main/resources/me/parham1995/passwords/store/eff_large_wordlist.txt`, verbatim from <https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt> with its dice numbers, and byte-identical to the copy goxkcdpwgen embeds for gopass's `--xkcd`. `PassphraseGeneratorTest` pins its SHA-256 (`addd35536511597a02fa0a9ff1e5284677b8883b83e986e43f15a3db996b903e`), and `.gitattributes` keeps git off its line endings; never edit it. It is read by its absolute class-path name, since R8 may move the class, and `just verify-apk` checks that the release APK carries it.
+
+- The default is six words joined by `-`. Some words of the list hold a hyphen themselves (`drop-down`, `t-shirt`), so never split a passphrase on the separator to count its words.
+- `Settings.generatePassphrase` is the last choice made on the edit screen or in the wizard, and the next Generate follows it. Switching makes again only a password the generator made and nobody changed.
+- A wizard attribute with a `charset` never gets a passphrase: the template says what to draw from.
+- A passphrase saved unchanged is generated, as a password is: `Generate Password` for a new entry, `Answer.Generated` in the wizard.
 
 ## gopass create and passwordless entries
 

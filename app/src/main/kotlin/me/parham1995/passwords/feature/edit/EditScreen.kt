@@ -46,7 +46,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.parham1995.passwords.store.LoginMethods
 import me.parham1995.passwords.store.PassEntry
+import me.parham1995.passwords.store.PassphraseGenerator
+import me.parham1995.passwords.ui.GeneratorChoice
 import me.parham1995.passwords.ui.icon.LucideIcon
+import me.parham1995.passwords.ui.passphraseStrength
 import me.parham1995.passwords.unlock.UnlockPrompts
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -125,7 +128,7 @@ fun EditScreen(
                 supportingText =
                     passwordlessVia(form)?.let { method ->
                         { Text("Empty is fine: ${LoginMethods.signIn(method).replaceFirstChar { it.lowercase() }}") }
-                    },
+                    } ?: generatedPassphrase(form)?.let { strength -> { Text(strength) } },
                 textStyle = mono,
                 singleLine = true,
                 trailingIcon = {
@@ -134,6 +137,11 @@ fun EditScreen(
                     ) { Icon(Icons.Default.Refresh, "Generate") }
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            GeneratorChoice(
+                passphrase = form.passphrase,
+                onChoose = viewModel::choosePassphrase,
                 modifier = Modifier.fillMaxWidth(),
             )
             form.fields.forEach { row ->
@@ -271,6 +279,14 @@ private fun FieldRow(
         }
     }
 }
+
+/** The strength of a passphrase the generator made and nobody changed; null for anything else. */
+private fun generatedPassphrase(form: EditViewModel.Form): String? =
+    if (form.passphrase && form.password.isNotEmpty() && form.password == form.generated) {
+        passphraseStrength(PassphraseGenerator.Options().words)
+    } else {
+        null
+    }
 
 /**
  * The login method of an entry with no password of its own -- an SSO or
