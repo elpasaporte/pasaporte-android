@@ -37,8 +37,8 @@ jobs:
         run: |
           dir=core/passkey/src/test/resources
           ref=$(cat "$dir/VECTORS_REF")
-          curl -fsSL "https://raw.githubusercontent.com/elpasaporte/formato/$ref/vectors/gopass-1.17.6.json" \
-            | cmp - "$dir/gopass-1.17.6.json"
+          curl -fsSL "https://raw.githubusercontent.com/elpasaporte/formato/$ref/vectors/gopass-1.17.8.json" \
+            | cmp - "$dir/gopass-1.17.8.json"
       - run: ./gradlew test
       - uses: actions/upload-artifact@v7
         if: failure()

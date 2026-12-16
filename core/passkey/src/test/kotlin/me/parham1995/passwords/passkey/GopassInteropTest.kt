@@ -17,9 +17,9 @@ import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
 
 /**
- * Against `gopass-1.17.6.json`, formato's shared vectors (`VECTORS_REF` names
+ * Against `gopass-1.17.8.json`, formato's shared vectors (`VECTORS_REF` names
  * the formato commit; `just vectors` updates both): passkeys made by gopass's
- * own `pkg/passkey` v1.17.6 (test keys, made for this file), with the
+ * own `pkg/passkey` v1.17.8 (test keys, made for this file), with the
  * authenticator data, attestation object, client data, signatures and
  * ceremony JSON gopass computed for them. Reading those lines here must give
  * the same bytes.
@@ -27,7 +27,7 @@ import java.security.spec.X509EncodedKeySpec
 class GopassInteropTest {
     private val fixtures =
         Json
-            .parseToJsonElement(javaClass.getResource("/gopass-1.17.6.json")!!.readText())
+            .parseToJsonElement(javaClass.getResource("/gopass-1.17.8.json")!!.readText())
             .jsonObject
             .mapValues { (_, value) -> value.jsonObject.mapValues { it.value.jsonPrimitive.content } }
 
