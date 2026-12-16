@@ -9,8 +9,8 @@ import java.net.URLDecoder
 
 /**
  * The names the phone and reloj, the Wear OS app, agree on in the Wearable
- * Data Layer. They are a copy of reloj's `Protocol`, and its README's
- * "Protocol" section is the contract; change both repositories together.
+ * Data Layer. They are a copy of reloj's `Protocol`, and its
+ * `docs/protocol.md` is the contract; change both repositories together.
  */
 object Protocol {
     /** Phone to watch: an [AccountsPayload] that replaces every account on the watch. */

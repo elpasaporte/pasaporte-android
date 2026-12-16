@@ -94,7 +94,7 @@ kage depends on `bcprov-jdk15to18`; PGPainless brings `bcprov-jdk18on`. The jdk1
 
 ## The watch (reloj)
 
-[reloj](https://github.com/elpasaporte/reloj) is a Wear OS app that shows TOTP codes; this app is its only sender. Its README's "Protocol" section is the contract, and `core/store`'s `store/reloj/Accounts.kt` is a copy of reloj's `Accounts.kt` (`Protocol`, `Account`, `AccountsPayload`); change both repositories together. `AccountsPayloadTest` carries reloj's own vectors unchanged, so the bytes must stay the same.
+[reloj](https://github.com/elpasaporte/reloj) is a Wear OS app that shows TOTP codes; this app is its only sender. Its [`docs/protocol.md`](https://github.com/elpasaporte/reloj/blob/main/docs/protocol.md) is the contract, and `core/store`'s `store/reloj/Accounts.kt` is a copy of reloj's `Accounts.kt` (`Protocol`, `Account`, `AccountsPayload`); change both repositories together. `AccountsPayloadTest` carries reloj's own vectors unchanged, so the bytes must stay the same.
 
 - The choice is `Settings.watchEntries`, names only, in the order the watch shows them. Never store a URI or anything else read from an entry.
 - `WatchViewModel` decrypts only the picked entries, at the user's send, and wipes the payload bytes once sent (the decrypted strings cannot be wiped). An entry whose URI reloj would refuse (`Account.of` returns null; reloj is stricter than `Totp.parse`) is left out and named: the watch drops the whole list for one bad URI. An entry the key cannot decrypt is left out and named apart, and a picked name that no longer exists (renamed or deleted by a sync) is unpicked. `send()` reads the choice from `SettingsStore`, never from the `picked` flow, whose empty first value would clear the watch.
