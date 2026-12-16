@@ -106,7 +106,7 @@ kage depends on `bcprov-jdk15to18`; PGPainless brings `bcprov-jdk18on`. The jdk1
 
 ## Releases and Google Play
 
-`just bump X.Y.Z`, commit `chore: release X.Y.Z`, tag `vX.Y.Z`. The release workflow publishes `passwords-X.Y.Z.apk` and `pasaporte-X.Y.Z.aab`, and refuses a bundle whose certificate differs from the APK's. Google Play takes the bundle; Play App Signing keeps this app's own release key (never a key Google makes), so a Play install, a GitHub APK and an F-Droid APK update each other and reloj keeps its link to the phone. reloj goes to Play as the Wear OS form factor of this same listing. The listing's texts are `fastlane/metadata/android/en-US/` (title at most 30 characters, short description at most 80).
+`just bump X.Y.Z`, commit `chore: release X.Y.Z`, tag `vX.Y.Z`. The release workflow publishes `pasaporte-X.Y.Z.apk` and `pasaporte-X.Y.Z.aab`, and refuses a bundle whose certificate differs from the APK's. Google Play takes the bundle; Play App Signing keeps this app's own release key (never a key Google makes), so a Play install, a GitHub APK and an F-Droid APK update each other and reloj keeps its link to the phone. reloj goes to Play as the Wear OS form factor of this same listing. The listing's texts are `fastlane/metadata/android/en-US/` (title at most 30 characters, short description at most 80).
 
 ## Tests
 

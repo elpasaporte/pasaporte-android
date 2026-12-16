@@ -63,7 +63,7 @@ jobs:
       - name: Collect the artifact and its fingerprint
         run: |
           version="${GITHUB_REF_NAME#v}"
-          apk="passwords-$version.apk"
+          apk="pasaporte-$version.apk"
           mv app/build/outputs/apk/release/app-release.apk "$apk"
           sha256sum "$apk" > "$apk.sha256"
 
