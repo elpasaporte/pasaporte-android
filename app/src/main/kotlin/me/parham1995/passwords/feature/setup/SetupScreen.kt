@@ -26,6 +26,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -34,8 +35,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import me.parham1995.passwords.feature.keys.BackupCodeDialog
 import me.parham1995.passwords.ui.SecretClipboard
+import me.parham1995.passwords.unlock.authenticate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,6 +48,7 @@ fun SetupScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val pickKey =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             uri?.let(viewModel::importKey)
@@ -65,15 +69,40 @@ fun SetupScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Step("1. Your OpenPGP key") {
+            Step("1. Your key") {
                 Text(
-                    "The secret key your store is encrypted for. Export it with " +
+                    "A GPG store: import the secret key it is encrypted for. Export it with " +
                         "`gpg --export-secret-keys --armor <id> | gpg --symmetric --armor` and move the file " +
                         "to the phone; the backup code keeps it safe on the way.",
                 )
                 state.secretKeys.forEach { Text("✓ $it", style = MaterialTheme.typography.bodyMedium) }
                 OutlinedButton(onClick = { pickKey.launch(arrayOf("*/*")) }) {
                     Text(if (state.secretKeys.isEmpty()) "Import key file" else "Import another")
+                }
+                Text(
+                    "An age store (gopass init --crypto age): make this phone's own identity, sealed by your " +
+                        "fingerprint, and add its recipient to the store's .age-recipients on a desktop.",
+                )
+                val recipient = state.ageRecipient
+                if (recipient == null) {
+                    OutlinedButton(onClick = {
+                        scope.launch {
+                            val cipher = viewModel.ageSealingCipher() ?: return@launch
+                            authenticate(
+                                context,
+                                "Make age identity",
+                                "Touch the sensor to seal it on this phone",
+                                cipher,
+                            )?.let(viewModel::makeAgeIdentity)
+                        }
+                    }) { Text("Make age identity") }
+                } else {
+                    SelectionContainer {
+                        Text(recipient, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                    }
+                    OutlinedButton(
+                        onClick = { SecretClipboard.copy(context, "age recipient", recipient, seconds = 0) },
+                    ) { Text("Copy recipient") }
                 }
             }
 
@@ -147,7 +176,7 @@ fun SetupScreen(
                 onClick = viewModel::finish,
                 enabled =
                     !state.busy &&
-                        state.secretKeys.isNotEmpty() &&
+                        (state.secretKeys.isNotEmpty() || state.ageRecipient != null) &&
                         state.sshPublicKey != null &&
                         state.remoteUrl.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),

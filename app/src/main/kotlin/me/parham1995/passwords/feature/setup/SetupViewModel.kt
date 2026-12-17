@@ -13,12 +13,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import me.parham1995.passwords.data.AgeIdentityStore
 import me.parham1995.passwords.data.KeyRing
 import me.parham1995.passwords.data.PasswordRepository
 import me.parham1995.passwords.data.SettingsStore
 import me.parham1995.passwords.data.git.SshKeyStore
 import me.parham1995.passwords.data.label
 import me.parham1995.passwords.feature.keys.KeyImport
+import me.parham1995.passwords.unlock.Unlocker
+import javax.crypto.Cipher
 import javax.inject.Inject
 
 @HiltViewModel
@@ -31,9 +34,13 @@ class SetupViewModel
         private val sshKeys: SshKeyStore,
         private val settings: SettingsStore,
         private val repository: PasswordRepository,
+        private val ageIdentity: AgeIdentityStore,
+        private val unlocker: Unlocker,
     ) : ViewModel() {
         data class State(
             val secretKeys: List<String> = emptyList(),
+            /** This phone's age recipient, for a gopass age store; null before one is made. */
+            val ageRecipient: String? = null,
             val sshPublicKey: String? = null,
             val remoteUrl: String = "",
             val branch: String = "main",
@@ -56,6 +63,7 @@ class SetupViewModel
                 _state.update {
                     it.copy(
                         secretKeys = secrets,
+                        ageRecipient = ageIdentity.recipient(),
                         sshPublicKey = sshKeys.publicKeyLine(),
                         remoteUrl = current.remoteUrl,
                         branch = current.branch,
@@ -65,6 +73,19 @@ class SetupViewModel
                 }
             }
         }
+
+        /** A cipher for the prompt that seals a new age identity; null when the Keystore refuses. */
+        fun ageSealingCipher(): Cipher? = runCatching { unlocker.ageSealingCipher() }.getOrNull()
+
+        /** Makes this phone's age identity, sealed by [cipher] after its prompt. */
+        fun makeAgeIdentity(cipher: Cipher) =
+            viewModelScope.launch {
+                runCatching { withContext(Dispatchers.Default) { unlocker.newAgeIdentity(cipher) } }
+                    .onSuccess { recipient -> _state.update { it.copy(ageRecipient = recipient, message = null) } }
+                    .onFailure { e ->
+                        _state.update { it.copy(message = "Could not make the age identity: ${e.message}") }
+                    }
+            }
 
         fun edit(transform: (State) -> State) = _state.update { transform(it).copy(message = null) }
 
