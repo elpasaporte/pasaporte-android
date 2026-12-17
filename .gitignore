@@ -16,6 +16,8 @@ keystore.properties
 !**/src/test/resources/**/*.gpg
 *.asc
 !**/src/test/resources/**/*.asc
+*.age
+!**/src/test/resources/**/*.age
 
 # A bare `Icon` in the common global gitignore excludes any `icon` directory
 # on a case-insensitive filesystem.

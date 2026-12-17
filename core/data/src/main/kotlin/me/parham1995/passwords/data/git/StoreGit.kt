@@ -238,12 +238,12 @@ class StoreGit(
     )
 
     /**
-     * When each `.gpg` file last changed, by path, from one walk of history
+     * When each entry file (ending in [extension]) last changed, by path, from one walk of history
      * newest first: a path's first appearance is its latest change. The walk
      * stops once every current file has been seen, so a store with years of
      * history and few stale entries is cheap.
      */
-    suspend fun lastChanged(): Map<String, Long> =
+    suspend fun lastChanged(extension: String): Map<String, Long> =
         withContext(Dispatchers.IO) {
             open().use { git ->
                 val repo = git.repository
@@ -252,7 +252,7 @@ class StoreGit(
                 TreeWalk(repo).use { walk ->
                     walk.addTree(RevWalk(repo).use { it.parseCommit(head).tree })
                     walk.isRecursive = true
-                    while (walk.next()) if (walk.pathString.endsWith(GPG)) wanted += walk.pathString
+                    while (walk.next()) if (walk.pathString.endsWith(extension)) wanted += walk.pathString
                 }
                 val found = HashMap<String, Long>(wanted.size)
                 RevWalk(repo).use { revWalk ->
@@ -318,7 +318,6 @@ class StoreGit(
         const val PUSH_ATTEMPTS = 3
         const val HISTORY_LIMIT = 100
         const val MILLIS = 1000L
-        const val GPG = ".gpg"
     }
 }
 

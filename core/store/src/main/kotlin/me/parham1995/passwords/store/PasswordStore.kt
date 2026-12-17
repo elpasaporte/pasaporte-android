@@ -3,8 +3,9 @@ package me.parham1995.passwords.store
 import java.io.File
 
 /**
- * A password store on disk: a directory of `.gpg` files, with `.gpg-id` files
- * saying who each subtree is encrypted for.
+ * A password store on disk: a directory of entry files (`.gpg` or `.age`), with
+ * recipients files (`.gpg-id` or `.age-recipients`) saying who each subtree is
+ * encrypted for. [format] says which; see [StoreFormat].
  *
  * Read-only knowledge of the layout lives here; decrypting and syncing are
  * other modules' business. Nothing in this class touches Android.
@@ -14,7 +15,13 @@ class PasswordStore(
 ) {
     private val canonicalRoot: File by lazy { root.canonicalFile }
 
-    /** One `.gpg` file, named the way `pass` names it: its path without the extension. */
+    /**
+     * The store's format, read from its files each time: a clone may arrive
+     * after this object is made, and a store may be converted by gopass.
+     */
+    val format: StoreFormat get() = StoreFormat.detect(root)
+
+    /** One entry file, named the way `pass` names it: its path without the extension. */
     data class Item(
         val name: String,
         val file: File,
@@ -45,7 +52,7 @@ class PasswordStore(
     fun items(): List<Item> {
         if (!root.isDirectory) return emptyList()
         val found = mutableListOf<Item>()
-        visit(root, "", setOf(canonicalRoot.path), found)
+        visit(root, "", setOf(canonicalRoot.path), format.extension, found)
         return found.sortedBy { it.name }
     }
 
@@ -53,6 +60,7 @@ class PasswordStore(
         dir: File,
         prefix: String,
         ancestors: Set<String>,
+        extension: String,
         found: MutableList<Item>,
     ) {
         if (ancestors.size > MAX_DEPTH) return
@@ -62,9 +70,11 @@ class PasswordStore(
             if (!isInside(real)) return@forEach
             when {
                 child.isDirectory ->
-                    if (real.path !in ancestors) visit(child, prefix + child.name + "/", ancestors + real.path, found)
-                child.isFile && child.name.endsWith(EXTENSION) -> {
-                    val name = prefix + child.name.removeSuffix(EXTENSION)
+                    if (real.path !in ancestors) {
+                        visit(child, prefix + child.name + "/", ancestors + real.path, extension, found)
+                    }
+                child.isFile && child.name.endsWith(extension) -> {
+                    val name = prefix + child.name.removeSuffix(extension)
                     val realName = nameOfReal(real)
                     found += Item(name, child, aliasOf = realName.takeIf { it != name })
                 }
@@ -77,7 +87,7 @@ class PasswordStore(
      * symlink -- that would land outside the store.
      */
     fun file(name: String): File {
-        val file = File(root, name + EXTENSION)
+        val file = File(root, name + format.extension)
         require(isInside(file.canonicalFile)) { "$name is outside the store" }
         return file
     }
@@ -104,23 +114,25 @@ class PasswordStore(
             .isSymbolicLink(file(name).toPath())
 
     private fun nameOfReal(real: File): String =
-        real.relativeTo(canonicalRoot).invariantSeparatorsPath.removeSuffix(EXTENSION)
+        real.relativeTo(canonicalRoot).invariantSeparatorsPath.removeSuffix(format.extension)
 
     private fun isInside(real: File): Boolean = real.path.startsWith(canonicalRoot.path + File.separator)
 
-    fun nameOf(file: File): String = file.relativeTo(root).invariantSeparatorsPath.removeSuffix(EXTENSION)
+    fun nameOf(file: File): String = file.relativeTo(root).invariantSeparatorsPath.removeSuffix(format.extension)
 
     /**
-     * The recipients an entry must be encrypted for: the `.gpg-id` nearest to
-     * it, walking up to the root. `pass` and gopass both resolve it this way,
-     * so a subfolder shared with someone else stays shared after an edit here.
+     * The recipients an entry must be encrypted for: the recipients file
+     * nearest to it, walking up to the root. `pass` and gopass both resolve it
+     * this way, so a subfolder shared with someone else stays shared after an
+     * edit here.
      */
     fun recipientsFor(name: String): List<String> {
-        // The .gpg-id that governs the real file, not the alias's folder.
-        var dir: File? = File(root, realName(name) + EXTENSION).parentFile
+        val format = format
+        // The recipients file that governs the real file, not the alias's folder.
+        var dir: File? = File(root, realName(name) + format.extension).parentFile
         while (dir != null && dir.startsWith(root)) {
-            val ids = File(dir, GPG_ID)
-            if (ids.isFile) return parseGpgId(ids.readText())
+            val ids = File(dir, format.recipientsFile)
+            if (ids.isFile) return parseRecipients(ids.readText())
             if (dir == root) break
             dir = dir.parentFile
         }
@@ -140,13 +152,14 @@ class PasswordStore(
             .associateBy { it.name }
 
     companion object {
-        const val EXTENSION = ".gpg"
-        const val GPG_ID = ".gpg-id"
         const val PUBLIC_KEYS = ".public-keys"
         private const val MAX_DEPTH = 32
 
-        /** One id per line; blank lines and `#` comments are ignored. */
-        fun parseGpgId(text: String): List<String> =
+        /**
+         * One id per line; blank lines and `#` comments are ignored. gopass
+         * reads `.gpg-id` and `.age-recipients` alike.
+         */
+        fun parseRecipients(text: String): List<String> =
             text
                 .lineSequence()
                 .map { it.substringBefore('#').trim() }

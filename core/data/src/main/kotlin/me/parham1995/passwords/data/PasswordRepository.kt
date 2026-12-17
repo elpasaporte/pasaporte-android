@@ -302,15 +302,15 @@ class PasswordRepository(
         )
     }
 
-    /** The ids a folder is encrypted for, and the folder whose `.gpg-id` says so ("" for the root). */
+    /** The ids a folder is encrypted for, and the folder whose recipients file says so ("" for the root). */
     suspend fun recipients(folder: String): Pair<String, List<String>> =
         withContext(Dispatchers.IO) { governing(folder) }
 
     private fun governing(folder: String): Pair<String, List<String>> {
         var dir = folder.trim('/')
         while (true) {
-            val ids = File(store.root, gpgIdPath(dir))
-            if (ids.isFile) return dir to PasswordStore.parseGpgId(ids.readText())
+            val ids = File(store.root, recipientsPath(dir))
+            if (ids.isFile) return dir to PasswordStore.parseRecipients(ids.readText())
             if (dir.isEmpty()) return "" to emptyList()
             dir = dir.substringBeforeLast('/', "")
         }
@@ -387,7 +387,7 @@ class PasswordRepository(
         }
 
         withContext(Dispatchers.IO) {
-            val gpgId = gpgIdPath(dir)
+            val gpgId = recipientsPath(dir)
             val gpgIdFile = File(store.root, gpgId)
             val before = governing(dir).second
             val text = updatedGpgId(gpgIdFile.takeIf { it.isFile }?.readText(), wanted, known)
@@ -521,7 +521,7 @@ class PasswordRepository(
     ): List<PasswordHealth.Candidate> =
         withContext(Dispatchers.Default) {
             val names = items.value.filter { it.aliasOf == null }.map { it.name }
-            val changed = runCatching { git().lastChanged() }.getOrDefault(emptyMap())
+            val changed = runCatching { git().lastChanged(store.format.extension) }.getOrDefault(emptyMap())
             val done = AtomicInteger()
             val gate = Semaphore(DECRYPT_PARALLELISM)
             names
@@ -754,10 +754,12 @@ class PasswordRepository(
     private fun exportedCertificates(): List<OpenPGPCertificate> =
         store.exportedPublicKeys().values.flatMap { crypto.readKeys(it.readBytes()) }
 
-    private fun relative(name: String): String = name + PasswordStore.EXTENSION
+    private fun relative(name: String): String = name + store.format.extension
 
-    private fun gpgIdPath(dir: String): String =
-        if (dir.isEmpty()) PasswordStore.GPG_ID else "$dir/${PasswordStore.GPG_ID}"
+    private fun recipientsPath(dir: String): String {
+        val file = store.format.recipientsFile
+        return if (dir.isEmpty()) file else "$dir/$file"
+    }
 
     private companion object {
         const val MAX_REFERENCE_HOPS = 8

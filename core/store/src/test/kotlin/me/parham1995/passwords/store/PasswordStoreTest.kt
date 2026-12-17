@@ -44,6 +44,30 @@ class PasswordStoreTest {
     }
 
     @Test
+    fun `a store with an age-recipients file at its top is an age store`() {
+        val store =
+            store(
+                ".age-recipients" to "age1aaaa\n# the phone\nage1bbbb\n",
+                "shared/.age-recipients" to "age1cccc\n",
+                "shared/deep/x.age" to "",
+                "mine.age" to "",
+                "left-over.gpg" to "",
+            )
+        assertThat(store.format).isEqualTo(StoreFormat.AGE)
+        assertThat(store.items().map { it.name }).containsExactly("mine", "shared/deep/x").inOrder()
+        assertThat(store.file("mine").name).isEqualTo("mine.age")
+        assertThat(store.recipientsFor("mine")).containsExactly("age1aaaa", "age1bbbb").inOrder()
+        assertThat(store.recipientsFor("shared/deep/x")).containsExactly("age1cccc")
+    }
+
+    @Test
+    fun `a store without one stays a gpg store`() {
+        val store = store(".gpg-id" to "0xAAAA\n", "a.gpg" to "", "b.age" to "")
+        assertThat(store.format).isEqualTo(StoreFormat.GPG)
+        assertThat(store.items().map { it.name }).containsExactly("a")
+    }
+
+    @Test
     fun `symlinked folders are listed under both names, like pass ls`() {
         val store = store("mail/me.gpg" to "", ".gpg-id" to "0xAAAA\n")
         Files.createSymbolicLink(File(tmp.root, "mail.example.com").toPath(), File("mail").toPath())
