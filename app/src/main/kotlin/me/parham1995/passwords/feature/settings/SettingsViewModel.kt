@@ -17,7 +17,6 @@ import kotlinx.coroutines.withContext
 import me.parham1995.passwords.data.AgeIdentityStore
 import me.parham1995.passwords.data.KeyRing
 import me.parham1995.passwords.data.PassphraseCache
-import me.parham1995.passwords.data.PasswordRepository
 import me.parham1995.passwords.data.Settings
 import me.parham1995.passwords.data.SettingsStore
 import me.parham1995.passwords.data.fingerprintHex
@@ -46,7 +45,6 @@ class SettingsViewModel
         private val shares: ShareRepository,
         private val ageIdentity: AgeIdentityStore,
         private val unlocker: Unlocker,
-        private val repository: PasswordRepository,
     ) : ViewModel() {
         data class Key(
             val label: String,
@@ -82,9 +80,6 @@ class SettingsViewModel
 
         /** This phone's age recipient, to add to the store's `.age-recipients` on a desktop. */
         val ageRecipient: StateFlow<String?> = _ageRecipient.asStateFlow()
-
-        /** Whether the store is a gopass age store, so the age section is shown. */
-        val isAgeStore: Boolean get() = repository.isAge || _ageRecipient.value != null
 
         /** A cipher for the prompt that seals a new age identity; null when the Keystore refuses. */
         fun ageSealingCipher(): Cipher? = runCatching { unlocker.ageSealingCipher() }.getOrNull()

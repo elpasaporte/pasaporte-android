@@ -135,9 +135,7 @@ fun SettingsScreen(
                 OutlinedButton(onClick = onRecipients) { Text("Manage recipients") }
             }
 
-            if (viewModel.isAgeStore) {
-                Section("This phone's age identity") { AgeIdentitySection(viewModel) }
-            }
+            Section("This phone's age identity") { AgeIdentitySection(viewModel) }
 
             Section("OpenPGP keys") {
                 keys.forEach { key ->

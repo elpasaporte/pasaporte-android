@@ -39,7 +39,8 @@ fun AgeIdentitySection(viewModel: SettingsViewModel) {
     }
 
     Text(
-        "Entries open with an identity made on this phone and sealed by your fingerprint. " +
+        "For a gopass age store (gopass init --crypto age). " +
+            "Entries open with an identity made on this phone and sealed by your fingerprint. " +
             "Enrolling a new fingerprint destroys it; then make a new one and replace its recipient in the store.",
         style = MaterialTheme.typography.bodySmall,
     )
