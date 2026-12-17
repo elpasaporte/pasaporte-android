@@ -108,7 +108,7 @@ fun SettingsScreen(
                     Switch(checked = settings.biometricUnlock, onCheckedChange = viewModel::setBiometric)
                 }
                 Text(
-                    "Remember a typed passphrase for ${settings.passphraseMinutes} min (forgotten when the screen locks)",
+                    "Remember a typed passphrase or the age identity for ${settings.passphraseMinutes} min (forgotten when the screen locks)",
                 )
                 SettingSlider(
                     value = settings.passphraseMinutes.toFloat(),
@@ -133,6 +133,10 @@ fun SettingsScreen(
             Section("Recipients") {
                 Text("Who the store is encrypted for (.gpg-id), and re-encrypting it for someone new.")
                 OutlinedButton(onClick = onRecipients) { Text("Manage recipients") }
+            }
+
+            if (viewModel.isAgeStore) {
+                Section("This phone's age identity") { AgeIdentitySection(viewModel) }
             }
 
             Section("OpenPGP keys") {
@@ -267,6 +271,6 @@ private fun SettingSlider(
     )
 }
 
-private const val MAX_MINUTES = 30f
+private const val MAX_MINUTES = 60f
 private const val MIN_CLIPBOARD = 10f
 private const val MAX_CLIPBOARD = 120f

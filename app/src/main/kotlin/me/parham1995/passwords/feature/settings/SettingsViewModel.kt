@@ -14,8 +14,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import me.parham1995.passwords.data.AgeIdentityStore
 import me.parham1995.passwords.data.KeyRing
 import me.parham1995.passwords.data.PassphraseCache
+import me.parham1995.passwords.data.PasswordRepository
 import me.parham1995.passwords.data.Settings
 import me.parham1995.passwords.data.SettingsStore
 import me.parham1995.passwords.data.fingerprintHex
@@ -25,7 +27,9 @@ import me.parham1995.passwords.data.security.KeystoreBox
 import me.parham1995.passwords.data.share.ShareException
 import me.parham1995.passwords.data.share.ShareRepository
 import me.parham1995.passwords.feature.keys.KeyImport
+import me.parham1995.passwords.unlock.Unlocker
 import java.io.File
+import javax.crypto.Cipher
 import javax.inject.Inject
 
 @HiltViewModel
@@ -40,6 +44,9 @@ class SettingsViewModel
         private val passphrases: PassphraseCache,
         private val biometricBox: KeystoreBox,
         private val shares: ShareRepository,
+        private val ageIdentity: AgeIdentityStore,
+        private val unlocker: Unlocker,
+        private val repository: PasswordRepository,
     ) : ViewModel() {
         data class Key(
             val label: String,
@@ -70,6 +77,27 @@ class SettingsViewModel
 
         val sshPublicKey: String? get() = sshKeys.publicKeyLine()
         val sshFingerprint: String? get() = sshKeys.fingerprint()
+
+        private val _ageRecipient = MutableStateFlow(ageIdentity.recipient())
+
+        /** This phone's age recipient, to add to the store's `.age-recipients` on a desktop. */
+        val ageRecipient: StateFlow<String?> = _ageRecipient.asStateFlow()
+
+        /** Whether the store is a gopass age store, so the age section is shown. */
+        val isAgeStore: Boolean get() = repository.isAge || _ageRecipient.value != null
+
+        /** A cipher for the prompt that seals a new age identity; null when the Keystore refuses. */
+        fun ageSealingCipher(): Cipher? = runCatching { unlocker.ageSealingCipher() }.getOrNull()
+
+        /** Makes this phone's age identity, sealed by [cipher] after its prompt. */
+        fun makeAgeIdentity(cipher: Cipher) =
+            viewModelScope.launch {
+                runCatching { withContext(Dispatchers.Default) { unlocker.newAgeIdentity(cipher) } }
+                    .onSuccess {
+                        _ageRecipient.value = it
+                        _message.value = "Add this recipient to the store's .age-recipients on a desktop"
+                    }.onFailure { _message.value = "Could not make the age identity: ${it.message}" }
+            }
 
         /** Whether the at-rest key landed in StrongBox (Knox Vault) rather than the TEE. */
         val strongBox: Boolean by lazy { KeystoreBox.atRest().isStrongBox() }

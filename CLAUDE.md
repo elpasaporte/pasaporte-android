@@ -27,8 +27,8 @@ just verify-apk
 ## Modules
 
 ```text
-core/store/    kotlin("jvm")     pass file format, .gpg-id, TOTP, search, generators, reloj's payload -- NO Android
-core/crypto/   kotlin("jvm")     PGPainless: encrypt, decrypt, key reading, .gpg-id matching -- NO Android
+core/store/    kotlin("jvm")     pass file format, .gpg-id and .age-recipients (StoreFormat), TOTP, search, generators, reloj's payload -- NO Android
+core/crypto/   kotlin("jvm")     PGPainless: encrypt, decrypt, key reading, .gpg-id matching -- NO Android; AgeCrypto (kage) for gopass age stores
 core/passkey/  kotlin("jvm")     gopass passkeys: the passkey line, keys, CBOR/COSE, WebAuthn ceremonies -- NO Android
 core/data/     android-library   git (JGit + sshd), Keystore sealing, key ring, settings, repository
 autofill-parser/ android-library Password Store's form parser, VENDORED UNCHANGED -- do not edit, copy upstream over it
@@ -40,6 +40,7 @@ Keep Android out of the three JVM modules. Their tests run in seconds, and anyth
 ## Rules that matter
 
 - **Never encrypt for fewer recipients than `.gpg-id` names.** `PasswordRepository.recipientsFor` refuses with `MissingRecipients`; do not add a fallback that encrypts for "whoever we have a key for". That silently locks other people out of a shared folder.
+- **An age store is one recipient kind.** gopass's age backend (`.age` files, `.age-recipients`) is detected by `StoreFormat`. `AgeCrypto` refuses a recipient it cannot encrypt for (a plugin's `age1tag1…`, an SSH key) with `UnsupportedRecipient`, and a mix of post-quantum (`age1pq1…`) and X25519 recipients with `MixedRecipients`, as age refuses it. The phone's identity is post-quantum, made on the phone by `Unlocker.newAgeIdentity` and sealed by its own biometric key (`KeystoreBox.ageIdentity`, never the passphrase key); it is never typed, imported or exported. Recipients of an age store are changed with gopass on a desktop; `setRecipients` refuses.
 - **Parsing an entry and formatting it again must round-trip** (`PassEntryTest`). A phone edit must not rewrite the shape of a file made on the desktop.
 - **Commit messages follow gopass's own wording**, so `gopass history` and `git log` read the same whichever device made the change; the store's history is mostly gopass's. They all come from `CommitMessages` in `core/data`; never write a commit string anywhere else. A write is `Save secret <name>: <reason>`: `Insert user supplied password` (new, typed), `Generate Password` (new, generated), `Edit with pasaporte-android` (edit), `Create new entry` (wizard), `Move from <from> to <to>` (rename, named by the new place). A passkey added or its counter moved is `Save secret: <name>` (gopass's passkey store writes with no message). Delete is `Remove <name> from store.`; recipients are `Add Recipient <fingerprint>` / `Remove Recipient <fingerprint>`, plus `Update exported Public Keys` when `.public-keys` changes.
 - **`.gpg-id` is written the way gopass writes it.** Comments and the order of kept ids stay; new recipients are full upper-case fingerprints, and exported keys are `.public-keys/<fingerprint>`.

@@ -45,6 +45,12 @@ object DataModule {
         @ApplicationContext context: Context,
     ): PassphraseCache = PassphraseCache(context.getSharedPreferences("sealed-passphrases", Context.MODE_PRIVATE))
 
+    @Provides
+    @Singleton
+    fun ageIdentity(
+        @ApplicationContext context: Context,
+    ): AgeIdentityStore = AgeIdentityStore(File(context.filesDir, "age"), KeystoreBox.ageIdentity())
+
     /** The deploy key, sealed by the same at-rest key as the OpenPGP keys. */
     @Provides
     @Singleton

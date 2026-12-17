@@ -20,6 +20,7 @@ Everything Pasaporte does, in detail. The [README](../README.md) has the short l
 - **Every recipient, every time** — an entry is encrypted for everyone in the nearest `.gpg-id`, using imported keys and gopass's exported `.public-keys`; a save that would leave a recipient out is refused instead
 - **Git over SSH** — the deploy key is generated on the phone and never leaves it; GitHub's host keys are pinned; pulls rebase, so history stays a straight line; an edit made offline is committed and pushed with the next sync
 - **Fingerprint unlock** — the OpenPGP passphrase is sealed by an AndroidKeyStore key that only a strong biometric can use, for one operation at a time, and that Android destroys when a new fingerprint is enrolled
+- **gopass age stores** — a store made with `gopass init --crypto age` opens with an age identity made on the phone (post-quantum ML-KEM-768 + X25519) and sealed by a fingerprint key, so it never leaves the phone and is never typed; Settings shows its recipient to add to `.age-recipients` on a desktop, and one fingerprint covers the time set for remembering a passphrase
 - **StrongBox when it works** — the at-rest key goes into the phone's separate security chip (Knox Vault on a Galaxy) after a round-trip self-test, and falls back to the TEE on firmware that cannot use it
 - **Keys sealed at rest** — imported OpenPGP keys are wrapped by a hardware key, so a copy of the app's files is useless off the phone; there is no backup of any kind
 - **One-time codes** — TOTP (RFC 6238) with a live countdown

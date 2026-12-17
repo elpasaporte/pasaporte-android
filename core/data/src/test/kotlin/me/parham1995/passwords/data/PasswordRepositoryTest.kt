@@ -2,6 +2,7 @@ package me.parham1995.passwords.data
 
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
+import me.parham1995.passwords.crypto.AgeCrypto
 import me.parham1995.passwords.crypto.PgpCrypto
 import me.parham1995.passwords.crypto.WrongPassphrase
 import me.parham1995.passwords.data.git.StoreGit
@@ -131,6 +132,52 @@ class PasswordRepositoryTest {
             .setSign(false)
             .call()
     }
+
+    @Test
+    fun `an age store opens with the phone's identity and writes for every recipient`() =
+        runTest {
+            val phone = AgeCrypto.newIdentity(postQuantum = true)
+            val desktop = AgeCrypto.newIdentity(postQuantum = true)
+            // A fresh origin, laid out as `gopass init --crypto age` lays it out.
+            origin.deleteRecursively()
+            Git.init().setDirectory(origin).setInitialBranch("main").call().use { git ->
+                File(origin, ".age-recipients").writeText("# desktop\n${desktop.recipient}\n${phone.recipient}\n")
+                File(origin, "github.com/parham.age")
+                    .apply { parentFile?.mkdirs() }
+                    .writeBytes(
+                        AgeCrypto.encrypt(
+                            "hunter2\nlogin: parham\n".toByteArray(),
+                            listOf(desktop.recipient, phone.recipient),
+                        ),
+                    )
+                git.add().addFilepattern(".").call()
+                git
+                    .commit()
+                    .setMessage("seed")
+                    .setAuthor("Desk", "desk@example.com")
+                    .setSign(false)
+                    .call()
+            }
+
+            val repo = repository()
+            assertThat(repo.sync().cloned).isTrue()
+            assertThat(repo.isAge).isTrue()
+            assertThat(repo.ageRecipients()).containsExactly(desktop.recipient, phone.recipient).inOrder()
+            assertThat(repo.items.value.map { it.name }).containsExactly("github.com/parham")
+            assertThat(repo.open("github.com/parham", phone.identity).username).isEqualTo("parham")
+
+            repo.save("bank/mellat", PassEntry.parse("s3cret\nlogin: me\n"))
+            val written = File(origin.also { resetOrigin() }, "bank/mellat.age").readBytes()
+            assertThat(String(AgeCrypto.decrypt(written, desktop.identity))).isEqualTo("s3cret\nlogin: me\n")
+            assertThat(repo.open("bank/mellat", phone.identity).password).isEqualTo("s3cret")
+
+            assertThrows(IllegalStateException::class.java) {
+                kotlinx.coroutines.runBlocking { repo.setRecipients("", listOf(phone.recipient), phone.identity) }
+            }
+        }
+
+    /** The phone pushes into the origin's checked-out branch; bring its tree up to that commit. */
+    private fun resetOrigin() = Git.open(origin).use { it.reset().setMode(ResetType.HARD).call() }
 
     @Test
     fun `clones, opens, saves and pushes`() =

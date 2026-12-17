@@ -1,6 +1,8 @@
 package me.parham1995.passwords.unlock
 
 import android.security.keystore.KeyPermanentlyInvalidatedException
+import me.parham1995.passwords.crypto.AgeCrypto
+import me.parham1995.passwords.data.AgeIdentityStore
 import me.parham1995.passwords.data.PassphraseCache
 import me.parham1995.passwords.data.PasswordRepository
 import me.parham1995.passwords.data.SettingsStore
@@ -14,7 +16,9 @@ import javax.inject.Singleton
 
 /**
  * Decides how to get the passphrase for an OpenPGP key, cheapest first:
- * none needed, still remembered, a fingerprint, or typing it.
+ * none needed, still remembered, a fingerprint, or typing it. In an age
+ * store it gets this phone's age identity instead: still remembered, or a
+ * fingerprint; it is never typed.
  */
 @Singleton
 class Unlocker
@@ -24,6 +28,7 @@ class Unlocker
         private val cache: PassphraseCache,
         private val box: KeystoreBox,
         private val settings: SettingsStore,
+        private val age: AgeIdentityStore,
     ) {
         sealed interface Need {
             /** Ready: [passphrase] is null for a key without one. */
@@ -31,10 +36,14 @@ class Unlocker
                 val passphrase: CharArray?,
             ) : Need
 
+            /** [key] is null for the age identity. */
             class Biometric(
-                val key: OpenPGPKey,
+                val key: OpenPGPKey?,
                 val cipher: Cipher,
             ) : Need
+
+            /** An age store, and this phone has no identity (or lost it to a new fingerprint). */
+            data object NoAgeIdentity : Need
 
             data class Typed(
                 val key: OpenPGPKey,
@@ -59,6 +68,43 @@ class Unlocker
                 }
             }
             return Need.Typed(key, key.label())
+        }
+
+        suspend fun prepareAge(): Need {
+            val minutes = settings.current().passphraseMinutes
+            cache.recall(AgeIdentityStore.CACHE_KEY, minutes * MILLIS_PER_MINUTE)?.let { return Need.Ready(it) }
+            val sealed = age.sealed() ?: return Need.NoAgeIdentity
+            return try {
+                Need.Biometric(null, age.box.openingCipher(sealed))
+            } catch (_: KeyPermanentlyInvalidatedException) {
+                age.delete()
+                Need.NoAgeIdentity
+            }
+        }
+
+        /** After a successful prompt on the age identity's [Need.Biometric.cipher]. */
+        fun ageFromBiometric(cipher: Cipher): CharArray? {
+            val sealed = age.sealed() ?: return null
+            return age.open(cipher, sealed).also { cache.remember(AgeIdentityStore.CACHE_KEY, it) }
+        }
+
+        /** A cipher to show a prompt for, before a new age identity is sealed. */
+        fun ageSealingCipher(): Cipher =
+            runCatching { age.box.sealingCipher() }.getOrElse {
+                age.box.delete()
+                age.box.sealingCipher()
+            }
+
+        /** Makes this phone's post-quantum age identity and seals it with [cipher]; returns its recipient. */
+        fun newAgeIdentity(cipher: Cipher): String {
+            val made = AgeCrypto.newIdentity(postQuantum = true)
+            try {
+                age.store(cipher, made.identity, made.recipient)
+                cache.forget(AgeIdentityStore.CACHE_KEY)
+                return made.recipient
+            } finally {
+                made.identity.fill('\u0000')
+            }
         }
 
         /** After a successful prompt on [Need.Biometric.cipher]. */

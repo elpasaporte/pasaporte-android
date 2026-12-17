@@ -141,6 +141,7 @@ class KeystoreBox internal constructor(
 
         private const val AT_REST = "passwords.at-rest"
         private const val BIOMETRIC = "passwords.biometric"
+        private const val AGE_IDENTITY = "passwords.age-identity"
 
         fun atRest(): KeystoreBox = KeystoreBox(AT_REST, requireBiometric = false, preferStrongBox = true)
 
@@ -150,5 +151,12 @@ class KeystoreBox internal constructor(
          * hardware the passphrase cannot be pulled out of.
          */
         fun biometric(): KeystoreBox = KeystoreBox(BIOMETRIC, requireBiometric = true, preferStrongBox = false)
+
+        /**
+         * The age identity's own biometric key, apart from [biometric]: turning
+         * fingerprint unlock of passphrases off deletes that key, and must not
+         * take the phone's age identity with it.
+         */
+        fun ageIdentity(): KeystoreBox = KeystoreBox(AGE_IDENTITY, requireBiometric = true, preferStrongBox = false)
     }
 }

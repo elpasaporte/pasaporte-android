@@ -26,8 +26,9 @@ abstract class UnlockingViewModel(
     private val unlocker: Unlocker,
 ) : ViewModel() {
     sealed interface Prompt {
+        /** [key] is null for the age identity. */
         data class Biometric(
-            val key: OpenPGPKey,
+            val key: OpenPGPKey?,
             val cipher: Cipher,
         ) : Prompt
 
@@ -64,6 +65,14 @@ abstract class UnlockingViewModel(
     protected fun unlock(name: String) =
         viewModelScope.launch {
             userVerified = false
+            if (repository.isAge) {
+                when (val need = unlocker.prepareAge()) {
+                    is Unlocker.Need.Ready -> onUnlocked(need.passphrase)
+                    is Unlocker.Need.Biometric -> _prompt.value = Prompt.Biometric(null, need.cipher)
+                    else -> onUnlockFailed("This phone has no age identity. Make one in Settings.")
+                }
+                return@launch
+            }
             val key = repository.keyFor(name)
             if (key == null) {
                 onUnlockFailed("No secret key is imported. Add one in Settings.")
@@ -73,18 +82,26 @@ abstract class UnlockingViewModel(
                 is Unlocker.Need.Ready -> onUnlocked(need.passphrase)
                 is Unlocker.Need.Biometric -> _prompt.value = Prompt.Biometric(need.key, need.cipher)
                 is Unlocker.Need.Typed -> _prompt.value = Prompt.Typed(need.key, need.label, wrong = false)
+                Unlocker.Need.NoAgeIdentity -> onUnlockFailed("This phone has no age identity. Make one in Settings.")
             }
         }
 
     fun onBiometric(
-        key: OpenPGPKey,
+        key: OpenPGPKey?,
         cipher: Cipher?,
     ) {
-        val passphrase = cipher?.let { runCatching { unlocker.fromBiometric(key, it) }.getOrNull() }
+        val passphrase =
+            cipher?.let {
+                runCatching { if (key == null) unlocker.ageFromBiometric(it) else unlocker.fromBiometric(key, it) }
+                    .getOrNull()
+            }
         if (passphrase != null) {
             _prompt.value = null
             userVerified = true
             onUnlocked(passphrase)
+        } else if (key == null) {
+            // The age identity cannot be typed; a failed fingerprint locks.
+            onCancelled()
         } else {
             _prompt.value = Prompt.Typed(key, key.label(), wrong = false)
         }

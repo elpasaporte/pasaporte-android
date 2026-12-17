@@ -13,6 +13,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import me.parham1995.passwords.crypto.AgeCrypto
 import me.parham1995.passwords.crypto.PgpCrypto
 import me.parham1995.passwords.data.git.StoreGit
 import me.parham1995.passwords.data.git.SyncConflict
@@ -22,6 +23,7 @@ import me.parham1995.passwords.store.PassEntry
 import me.parham1995.passwords.store.PasswordHealth
 import me.parham1995.passwords.store.PasswordStore
 import me.parham1995.passwords.store.Pwned
+import me.parham1995.passwords.store.StoreFormat
 import me.parham1995.passwords.store.StoreIcons
 import me.parham1995.passwords.store.Templates
 import org.bouncycastle.bcpg.KeyIdentifier
@@ -113,8 +115,19 @@ class PasswordRepository(
     }
 
     /**
+     * Whether the store is a gopass age store (`gopass init --crypto age`).
+     * Its entries open with this phone's age identity, which the unlock flow
+     * passes where an OpenPGP passphrase goes for a GPG store.
+     */
+    val isAge: Boolean get() = store.format == StoreFormat.AGE
+
+    /** The recipients named by the store's top `.age-recipients`; empty for a GPG store. */
+    suspend fun ageRecipients(): List<String> =
+        withContext(Dispatchers.IO) { if (isAge) governing("").second else emptyList() }
+
+    /**
      * The secret key that can open [name], so the caller knows whose
-     * passphrase to ask for. Null when no imported key fits.
+     * passphrase to ask for. Null when no imported key fits. GPG stores only.
      */
     suspend fun keyFor(name: String): OpenPGPKey? =
         withContext(Dispatchers.IO) {
@@ -143,7 +156,7 @@ class PasswordRepository(
     ): String =
         withContext(Dispatchers.Default) {
             val ciphertext = withContext(Dispatchers.IO) { store.file(name).readBytes() }
-            val plain = crypto.decrypt(ciphertext, keyRing.secretKeys(), passphrase)
+            val plain = decryptEntry(ciphertext, passphrase)
             try {
                 String(plain, Charsets.UTF_8)
             } finally {
@@ -239,8 +252,14 @@ class PasswordRepository(
         message: String?,
         generated: Boolean,
     ) {
-        val recipients = recipientsFor(name)
-        val ciphertext = withContext(Dispatchers.Default) { crypto.encrypt(text.toByteArray(), recipients) }
+        val ciphertext =
+            if (isAge) {
+                val recipients = ageRecipientsFor(name)
+                withContext(Dispatchers.Default) { AgeCrypto.encrypt(text.toByteArray(), recipients) }
+            } else {
+                val recipients = recipientsFor(name)
+                withContext(Dispatchers.Default) { crypto.encrypt(text.toByteArray(), recipients) }
+            }
         withContext(Dispatchers.IO) {
             val moved = previousName != null && previousName != name
             if (moved && store.isAlias(previousName)) {
@@ -363,6 +382,7 @@ class PasswordRepository(
         passphrase: CharArray?,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ) = lock.withLock {
+        check(!isAge) { "Change an age store's recipients with gopass on the desktop." }
         val dir = folder.trim('/')
         require(ids.isNotEmpty()) { "a folder needs at least one recipient" }
         val known = withContext(Dispatchers.IO) { known() }
@@ -531,7 +551,7 @@ class PasswordRepository(
                             val result =
                                 runCatching {
                                     val bytes = withContext(Dispatchers.IO) { store.file(name).readBytes() }
-                                    val plain = crypto.decrypt(bytes, keyRing.secretKeys(), passphrase)
+                                    val plain = decryptEntry(bytes, passphrase)
                                     val text = String(plain, Charsets.UTF_8).also { plain.fill(0) }
                                     val entry = PassEntry.parse(text)
                                     learn(name, entry)
@@ -588,7 +608,7 @@ class PasswordRepository(
         val bytes =
             withContext(Dispatchers.IO) { git().contentAt(commit, relative(store.realName(name))) } ?: return null
         return withContext(Dispatchers.Default) {
-            val plain = crypto.decrypt(bytes, keyRing.secretKeys(), passphrase)
+            val plain = decryptEntry(bytes, passphrase)
             try {
                 PassEntry.parse(String(plain, Charsets.UTF_8))
             } finally {
@@ -712,6 +732,30 @@ class PasswordRepository(
             runCatching { scheduler.schedule() }.onFailure { }
         }
     }
+
+    /**
+     * Decrypts an entry: with this phone's age identity ([secret]) in an age
+     * store, else with the imported OpenPGP keys and [secret] as passphrase.
+     */
+    private fun decryptEntry(
+        bytes: ByteArray,
+        secret: CharArray?,
+    ): ByteArray =
+        if (isAge) {
+            AgeCrypto.decrypt(bytes, requireNotNull(secret) { "this phone has no age identity" })
+        } else {
+            crypto.decrypt(bytes, keyRing.secretKeys(), secret)
+        }
+
+    /**
+     * The recipients in the governing `.age-recipients`, all of them: a
+     * recipient this phone cannot encrypt for stops the write
+     * ([me.parham1995.passwords.crypto.UnsupportedRecipient]).
+     */
+    private suspend fun ageRecipientsFor(name: String): List<String> =
+        withContext(Dispatchers.IO) {
+            store.recipientsFor(name).also { require(it.isNotEmpty()) { "no .age-recipients governs $name" } }
+        }
 
     /**
      * Certificates for every id in the governing `.gpg-id`, from the imported
