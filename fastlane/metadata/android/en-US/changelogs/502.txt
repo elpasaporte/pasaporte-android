@@ -1,0 +1,1 @@
+Setup can make this phone's age identity instead of importing an OpenPGP key, so a gopass age store can be cloned without GPG.
