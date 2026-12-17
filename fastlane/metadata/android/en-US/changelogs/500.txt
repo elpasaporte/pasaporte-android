@@ -1,0 +1,1 @@
+gopass age stores: a store made with gopass init --crypto age opens with an age identity made on this phone (post-quantum ML-KEM-768 + X25519) and sealed by your fingerprint, so it never leaves the phone. Settings shows its recipient to add to .age-recipients on a desktop. A typed passphrase or the age identity can now be remembered for up to an hour.
