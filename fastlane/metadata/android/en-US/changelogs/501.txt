@@ -1,0 +1,1 @@
+Settings always shows the age identity section, so a phone can make its identity before it clones an age store.
