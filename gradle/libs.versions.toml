@@ -31,7 +31,7 @@ kage = "0.8.0"
 # Passkey keys and signatures. The version PGPainless already brings, so one
 # BouncyCastle is on the classpath.
 bouncycastle = "1.87"
-jgit = "7.8.1.202611041320-r"
+jgit = "8.0.0.202612020050-r"
 eddsa = "0.3.0"
 slf4j = "2.0.20"
 
