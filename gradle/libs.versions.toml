@@ -89,7 +89,7 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 thirdparty-logcat = "com.squareup.logcat:logcat:0.4"
 
 # QR codes: drawn for sharing Wi-Fi, read for 2FA setup; core only, no Android UI
-zxing-core = "com.google.zxing:core:3.5.4"
+zxing-core = "com.google.zxing:core:3.6.0"
 # the camera that scans a 2FA QR code; frames go to zxing, never off the phone
 androidx-camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
 androidx-camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
