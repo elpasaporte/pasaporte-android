@@ -107,7 +107,11 @@ kage depends on `bcprov-jdk15to18`; PGPainless brings `bcprov-jdk18on`. The jdk1
 
 ## Releases and Google Play
 
-`just bump X.Y.Z`, commit `chore: release X.Y.Z`, tag `vX.Y.Z`. The release workflow publishes `pasaporte-X.Y.Z.apk` and `pasaporte-X.Y.Z.aab`, and refuses a bundle whose certificate differs from the APK's. Google Play takes the bundle; Play App Signing keeps this app's own release key (never a key Google makes), so a Play install, a GitHub APK and an F-Droid APK update each other and reloj keeps its link to the phone. reloj goes to Play as the Wear OS form factor of this same listing. The listing's texts are `fastlane/metadata/android/en-US/` (title at most 30 characters, short description at most 80).
+`just bump X.Y.Z`, commit `chore: release X.Y.Z`, tag `vX.Y.Z`. The release workflow publishes `pasaporte-X.Y.Z.apk` and `pasaporte-X.Y.Z.aab`, and refuses an APK or a bundle whose certificate is not the one it pins. A build job without the key makes the files, a second job with only the SDK's tools signs them, and a third publishes.
+
+The release key was made on 2026-12-29, after the first one leaked. `signing/pasaporte.lineage` is the first key's public statement that the new key follows it: Android takes the update over a release up to 0.5.2 in place, and then refuses the first key. Never sign with the first key again, and never change the lineage. reloj signs with the same key and the same lineage, and tienda allows only this key.
+
+Google Play takes the bundle. Google makes and keeps the key that signs Play installs, and the release key is only the upload key there. So a Play install and a GitHub or F-Droid install cannot update each other, and the phone and the watch must get their apps from the same place: the Data Layer drops messages between apps signed with different keys. reloj goes to Play as the Wear OS form factor of this same listing. The listing's texts are `fastlane/metadata/android/en-US/` (title at most 30 characters, short description at most 80).
 
 ## Tests
 

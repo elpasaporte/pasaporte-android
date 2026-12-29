@@ -13,7 +13,7 @@ It is written for one modern phone rather than every phone: Android 14 and newer
 
 ## Status
 
-Early, and used daily on one phone. Set up, sync, browse, search, open, copy, edit, add, rename and delete work, with fingerprint unlock, and passwords and passkeys fill into apps and Chrome. The newest release is [v0.4.1](https://github.com/elpasaporte/pasaporte-android/releases).
+Early, and used daily on one phone. Set up, sync, browse, search, open, copy, edit, add, rename and delete work, with fingerprint unlock, and passwords and passkeys fill into apps and Chrome. The newest release is [v0.5.3](https://github.com/elpasaporte/pasaporte-android/releases).
 
 ## Install
 

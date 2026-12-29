@@ -1,0 +1,1 @@
+New signing key: the first one leaked. The update keeps your data; from now on Android refuses an app signed with the old key.

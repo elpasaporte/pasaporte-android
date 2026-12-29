@@ -4,20 +4,35 @@ on:
   push:
     tags: ["v*"]
 
+# A job that needs more says so itself.
 permissions:
-  contents: write
+  contents: read
 
+env:
+  # The certificate of the key made on 2026-12-29, after the first key leaked.
+  # signing/pasaporte.lineage is the first key's statement that this one follows
+  # it: Android takes the update in place, and then refuses the first key.
+  # reloj's release is signed with the same key: the Data Layer needs it.
+  CERTIFICATE_SHA256: 8e92e0c862f017c33f3419a595788449877fdc5a5508749974dc4d23f06896b0
+
+# Three jobs, so the signing key and the token that publishes never share a
+# machine with Gradle: a build runs the code of every plugin and dependency.
 jobs:
-  release:
-    name: Publish a signed APK and bundle
+  build:
+    name: Test and build, unsigned
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          # Nothing an earlier run on main left goes into a release.
+          cache-disabled: true
 
       # A tag that disagrees with versionName publishes a release whose APK
       # says it is something else.
@@ -35,41 +50,103 @@ jobs:
       - name: Format, lint and tests
         run: ./gradlew ktlintCheck test lintRelease
 
-      - name: Restore the signing key
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::KEYSTORE_BASE64 is not set. The build would fall back to the debug key,"
-            echo "::error::which cannot be updated in place later. Refusing to publish."
-            exit 1
-          fi
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-
+      # With no signing config at all, not even the debug key the build falls
+      # back to: a file the next job did not sign can never pass for a release.
       - name: Build
-        env:
-          PASSWORDS_KEYSTORE: ${{ runner.temp }}/release.jks
-          PASSWORDS_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          PASSWORDS_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          PASSWORDS_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleRelease bundleRelease
+        run: |
+          cat > "$RUNNER_TEMP/unsigned.gradle" <<'EOF'
+          allprojects {
+              plugins.withId("com.android.application") {
+                  androidComponents.finalizeDsl { it.buildTypes.release.signingConfig = null }
+              }
+          }
+          EOF
+          ./gradlew --init-script "$RUNNER_TEMP/unsigned.gradle" assembleRelease bundleRelease
 
       # R8 only runs on release builds, so this is the only place the check
       # can happen -- and an APK that fails it looks perfectly healthy until
       # someone tries to sync.
       - name: The SSH transport's reflective classes survived R8
-        run: ./tools/verify-apk.sh app/build/outputs/apk/release/app-release.apk
+        run: ./tools/verify-apk.sh app/build/outputs/apk/release/app-release-unsigned.apk
 
-      - name: Collect the artifact and its fingerprint
+      - name: Collect the unsigned files
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir unsigned
+          mv app/build/outputs/apk/release/app-release-unsigned.apk "unsigned/pasaporte-$version.apk"
+          mv app/build/outputs/bundle/release/app-release.aab "unsigned/pasaporte-$version.aab"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned
+          path: unsigned/
+          if-no-files-found: error
+
+  # The one job that holds the key. It runs only the SDK's and the JDK's own
+  # tools from the runner's image: no checkout, no Gradle, no token.
+  sign:
+    name: Sign the APK and the bundle
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      fingerprint: ${{ steps.check.outputs.fingerprint }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned
+          path: unsigned
+
+      - name: Sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::KEYSTORE_BASE64 is not set, so there is no key to sign with. Refusing to publish."
+            exit 1
+          fi
+          keystore="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$keystore"' EXIT
+          (umask 077 && printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$keystore")
+
+          version="${GITHUB_REF_NAME#v}"
+          apk="pasaporte-$version.apk"
+          aab="pasaporte-$version.aab"
+          tools=$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)")
+
+          # Gradle has aligned it, and the next step checks that. apksigner
+          # aligns it again its own way unless told not to.
+          cp "unsigned/$apk" "$apk"
+          # Public, so it needs no token; this job has no checkout. apksigner
+          # refuses one that does not end at the key it signs with.
+          lineage="$RUNNER_TEMP/pasaporte.lineage"
+          curl -fsSL --retry 5 --retry-all-errors -o "$lineage" \
+            "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/signing/pasaporte.lineage"
+          # Scheme v3 alone, which every Android since minSdk reads: v2 has no
+          # place for the lineage and would need the first, leaked key again.
+          "$tools/apksigner" sign --ks "$keystore" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --lineage "$lineage" --rotation-min-sdk-version 28 \
+            --alignment-preserved true \
+            --v1-signing-enabled false --v2-signing-enabled false \
+            --v3-signing-enabled true --v4-signing-enabled false "$apk"
+          # A bundle is signed as a jar; apksigner takes only an APK.
+          jarsigner -keystore "$keystore" -storepass:env KEYSTORE_PASSWORD -keypass:env KEY_PASSWORD \
+            -digestalg SHA-256 -sigalg SHA256withRSA -signedjar "$aab" "unsigned/$aab" "$KEY_ALIAS"
+
+      - name: Check the signatures and the alignment
+        id: check
         run: |
           version="${GITHUB_REF_NAME#v}"
           apk="pasaporte-$version.apk"
-          mv app/build/outputs/apk/release/app-release.apk "$apk"
-          sha256sum "$apk" > "$apk.sha256"
-
-          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
-          fingerprint=$("$apksigner" verify --print-certs "$apk" \
-            | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          tools=$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)")
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          signature=$("$tools/apksigner" verify --verbose --print-certs "$apk")
+          grep -qF '(APK Signature Scheme v3): true' <<<"$signature"
+          fingerprint=$(sed -n 's/.*certificate SHA-256 digest: //p' <<<"$signature" | head -1)
 
           # A debug-signed release is the one mistake that cannot be undone
           # without making every installed copy un-updatable, so it is checked
@@ -78,38 +155,99 @@ jobs:
             echo "::error::could not read a signing certificate from $apk"
             exit 1
           fi
+          if [ "$fingerprint" != "$CERTIFICATE_SHA256" ]; then
+            echo "::error::$apk is signed with '$fingerprint', not this app's key."
+            exit 1
+          fi
+          # The first key hands over the data and the permissions the app
+          # declares: without the second, Android refuses the update with
+          # INSTALL_FAILED_DUPLICATE_PERMISSION. With the rollback capability,
+          # whoever has the first key could take the app back.
+          lineage=$("$tools/apksigner" lineage --in "$apk" --print-certs -v)
+          test "$(grep -c 'certificate SHA-256 digest' <<<"$lineage")" -eq 2
+          if grep -qE 'rollback capability *: true' <<<"$lineage"; then
+            echo "::error::the lineage of $apk lets an old key replace the app."
+            exit 1
+          fi
+          if grep -qE 'permission capability *: false' <<<"$lineage"; then
+            echo "::error::Android would refuse $apk as an update: no permission capability."
+            exit 1
+          fi
 
-          # The bundle is what Google Play takes. Play App Signing keeps this
-          # same key, so a Play install, a GitHub APK and an F-Droid APK can
-          # update each other and reloj on the watch keeps its link.
+          # The bundle is what Google Play takes: the same build, the same
+          # certificate, which is the upload key there. Google holds the key
+          # that signs Play installs, and refuses a bundle that is signed with
+          # any key but the upload key, so it is checked here.
           aab="pasaporte-$version.aab"
-          mv app/build/outputs/bundle/release/app-release.aab "$aab"
-          sha256sum "$aab" > "$aab.sha256"
+          # jarsigner exits 0 for a file with no signature, and only says so.
+          verified=$(jarsigner -verify "$aab")
+          grep -qx 'jar verified.' <<<"$verified"
+          # keytool prints the digest in upper case with colons; apksigner in
+          # lower case without.
           bundle=$(keytool -printcert -jarfile "$aab" \
-            | sed -n 's/.*SHA256: //p' | head -1 | tr -d ':' | tr 'A-F' 'a-f')
-          if [ "$bundle" != "$fingerprint" ]; then
+            | sed -n 's/.*SHA256: //p' | head -1 | tr -d ': ' | tr 'A-F' 'a-f')
+          if [ -z "$bundle" ] || [ "$bundle" != "$fingerprint" ]; then
             echo "::error::$aab is signed with '$bundle', not the APK's '$fingerprint'."
             exit 1
           fi
 
-          {
-            echo "APK=$apk"
-            echo "AAB=$aab"
-            echo "FINGERPRINT=$fingerprint"
-          } >> "$GITHUB_ENV"
+          sha256sum "$apk" > "$apk.sha256"
+          sha256sum "$aab" > "$aab.sha256"
+          # The fingerprint alone: GitHub drops an output that holds a
+          # secret's text, and the key's alias may be in the files' names.
+          echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed
+          path: |
+            pasaporte-*.apk
+            pasaporte-*.apk.sha256
+            pasaporte-*.aab
+            pasaporte-*.aab.sha256
+          if-no-files-found: error
+
+  publish:
+    name: Publish the signed APK and bundle
+    needs: sign
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      # The attestation: a signing certificate for this run, and its record.
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed
+
+      # `gh attestation verify <file> -R elpasaporte/pasaporte-android` then says
+      # that this workflow made the file, and from which commit.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: pasaporte-*
 
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          # There is no checkout for gh to read the repository from.
+          GH_REPO: ${{ github.repository }}
+          FINGERPRINT: ${{ needs.sign.outputs.fingerprint }}
         run: |
+          test -n "$FINGERPRINT" || { echo "::error::the sign job gave no fingerprint."; exit 1; }
+          version="${GITHUB_REF_NAME#v}"
+          APK="pasaporte-$version.apk"
+          AAB="pasaporte-$version.aab"
           cat > notes.md <<EOF
           Install by downloading \`$APK\` and opening it on the device. Android
           will ask you to allow installs from your browser or file manager the
           first time.
 
           An update only installs over an existing copy if it was signed with
-          the same key, so check the fingerprint matches the one on the release
-          you installed last:
+          the same key, or with the key that follows it. Releases up to 0.5.2
+          have the first key, \`98e552e7…\`, which leaked in December 2026.
+          Since then the fingerprint is this one, and an update over an older
+          release keeps the app's data:
 
           \`\`\`text
           $FINGERPRINT
@@ -123,7 +261,24 @@ jobs:
           \`\`\`
           EOF
 
-          gh release create "$GITHUB_REF_NAME" "$APK" "$APK.sha256" "$AAB" "$AAB.sha256" \
-            --title "$GITHUB_REF_NAME" \
-            --notes-file notes.md \
-            --generate-notes
+          # GitHub fails a call now and then for some minutes, so each call
+          # is tried again, and the release stays a draft until every file is
+          # there and checked: no one sees a release without its APK.
+          retry() {
+            for wait in 10 20 40 80 0; do
+              "$@" && return 0
+              [ "$wait" -eq 0 ] && return 1
+              echo "::warning::'$1 $2 $3' failed; trying again in ${wait}s"
+              sleep "$wait"
+            done
+          }
+          tag="$GITHUB_REF_NAME"
+          # A create that made the release and then failed is not made twice.
+          draft() { gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --draft --verify-tag --title "$tag" --notes-file notes.md --generate-notes; }
+          retry draft
+          retry gh release upload "$tag" "$APK" "$APK.sha256" "$AAB" "$AAB.sha256" --clobber
+          for file in "$APK" "$APK.sha256" "$AAB" "$AAB.sha256"; do
+            want=$(sha256sum "$file" | cut -d' ' -f1)
+            retry sh -c "gh release view '$tag' --json assets -q '.assets[] | select(.name == \"$file\") | .digest' | grep -qx 'sha256:$want'"
+          done
+          retry gh release edit "$tag" --draft=false --latest
