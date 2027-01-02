@@ -1,9 +1,15 @@
-<div align="center">
-   <img src="https://raw.githubusercontent.com/elpasaporte/.github/main/brand/logo.svg" alt="El Pasaporte logo: a passport with a key on its cover" width="160">
-   <h1>pasaporte-android</h1>
-   <img alt="GitHub Actions Workflow Status" src="https://img.shields.io/github/actions/workflow/status/elpasaporte/pasaporte-android/ci.yaml?style=for-the-badge&logo=github">
-   <img alt="License" src="https://img.shields.io/github/license/elpasaporte/pasaporte-android?style=for-the-badge">
-</div>
+# pasaporte-android
+
+<p align="center">
+  <img src=".github/assets/banner.webp" alt="pasaporte-android: a panda unlocks a phone with its fingerprint" width="880">
+</p>
+
+<p align="center">
+  <a href="https://github.com/elpasaporte/pasaporte-android/actions/workflows/ci.yaml"><img src="https://img.shields.io/github/actions/workflow/status/elpasaporte/pasaporte-android/ci.yaml?branch=main&style=flat-square&label=ci" alt="ci"></a>
+  <a href="https://github.com/elpasaporte/pasaporte-android/releases/latest"><img src="https://img.shields.io/github/v/release/elpasaporte/pasaporte-android?style=flat-square&color=0891b2" alt="release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-6366f1?style=flat-square" alt="license"></a>
+  <a href="https://elpasaporte.github.io"><img src="https://img.shields.io/badge/part_of-El_Pasaporte-312e81?style=flat-square" alt="El Pasaporte"></a>
+</p>
 
 ## Introduction
 
@@ -64,4 +70,4 @@ The design owes a lot to [Password Store](https://github.com/agrahn/Android-Pass
 
 ## License
 
-GPL-3.0. See [LICENSE](LICENSE).
+GPL-3.0. See [LICENSE](LICENSE). The illustration in the banner was made with an image model.
